@@ -7,4 +7,7 @@ public class UserProfileResponseDto
     public string? PhotoUrl { get; set; }
     public bool IsPrivate { get; set; }
     public DateOnly? BirthDate { get; set; }
+
+    // Mostra a entrada "Administração" no perfil
+    public bool IsAdmin { get; set; }
 }
