@@ -47,7 +47,9 @@ public class ProfilePrivacyRepository(MoviesArchiveDbContext db) : IProfilePriva
         profile.ListsPage = listsPage;
         profile.ReviewsPage = reviewsPage;
         profile.ListsTotal = await db.Lists.CountAsync(l => l.UserId == ownerId && l.IsPublic);
-        profile.ReviewsTotal = await db.Reviews.CountAsync(r => r.UserId == ownerId);
+        var reviews = db.Reviews.AsNoTracking().Where(r => r.UserId == ownerId)
+            .Join(db.Movies, r => r.MovieId, m => m.Id, (r, m) => new { Review = r, MovieTitle = m.Title });
+        profile.ReviewsTotal = await reviews.CountAsync();
         profile.FollowersCount = await db.UserFollowers.CountAsync(f => f.FollowingId == ownerId && f.IsAccepted);
         profile.FollowingCount = await db.UserFollowers.CountAsync(f => f.FollowerId == ownerId && f.IsAccepted);
         if (profile.CanViewContent)
@@ -57,8 +59,6 @@ public class ProfilePrivacyRepository(MoviesArchiveDbContext db) : IProfilePriva
             profile.Lists = await lists.OrderByDescending(l => l.CreatedAt).ThenBy(l => l.Id)
                 .Skip((listsPage - 1) * PageSize).Take(PageSize)
                 .Select(l => new SharedListDto(l.Id, l.Title, l.Description, l.Items.Count)).ToListAsync();
-            var reviews = db.Reviews.AsNoTracking().Where(r => r.UserId == ownerId)
-                .Join(db.Movies, r => r.MovieId, m => m.Id, (r, m) => new { Review = r, MovieTitle = m.Title });
             profile.Reviews = await reviews.OrderByDescending(r => r.Review.CreatedAt).ThenBy(r => r.Review.Id)
                 .Skip((reviewsPage - 1) * PageSize).Take(PageSize)
                 .Select(r => new SharedReviewDto(r.Review.Id, r.Review.MovieId, r.MovieTitle,

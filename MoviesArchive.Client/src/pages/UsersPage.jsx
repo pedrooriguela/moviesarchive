@@ -59,7 +59,7 @@ export default function UsersPage({ token, onBack, onOpenUser }) {
     <section className="window users-window" aria-labelledby="users-title">
       <div className="window-title"><h1 id="users-title">Comunidade</h1></div>
       <nav className="menubar" aria-label="Navegação da comunidade">
-        <button type="button" onClick={onBack}>Voltar ao início</button>
+        <button type="button" onClick={onBack}>Voltar ao meu perfil</button>
       </nav>
       <div className="window-body">
         <p>Encontre pessoas que também gostam de cinema.</p>

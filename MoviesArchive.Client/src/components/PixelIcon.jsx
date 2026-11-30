@@ -40,6 +40,18 @@ const DRAWINGS = {
     [7, 4, 2, 5, NAVY],
     [9, 7, 3, 2, NAVY],
   ],
+  // Duas pessoas: a comunidade
+  users: [
+    [10, 2, 4, 4, GRAY],
+    [9, 3, 6, 2, GRAY],
+    [10, 7, 4, 1, GRAY],
+    [9, 8, 6, 4, GRAY],
+    [3, 3, 5, 5, INK],
+    [2, 4, 7, 3, INK],
+    [3, 9, 5, 1, NAVY],
+    [2, 10, 7, 1, NAVY],
+    [1, 11, 9, 3, NAVY],
+  ],
   // Ingresso de cinema: a assinatura
   subscription: [
     [1, 4, 14, 8, AMBER],

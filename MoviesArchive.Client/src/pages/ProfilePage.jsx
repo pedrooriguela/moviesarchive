@@ -9,6 +9,7 @@ function shortcutsFor(user) {
   return [
     { id: 'lists', icon: 'lists', title: 'Minhas listas', text: 'Suas listas e a watchlist' },
     { id: 'history', icon: 'history', title: 'Meu histórico', text: 'Filmes que você assistiu' },
+    { id: 'users', icon: 'users', title: 'Comunidade', text: 'Pessoas e solicitações para seguir' },
     { id: 'subscription', icon: 'subscription', title: 'Assinatura', text: 'Seu plano e a família' },
     user?.isAdmin && { id: 'admin', icon: 'admin', title: 'Administração', text: 'Catálogo e estatísticas' },
     { id: 'logout', icon: 'logout', title: 'Sair', text: 'Encerrar a sessão' },
@@ -23,6 +24,7 @@ export default function ProfilePage({
   onAccountDeleted,
   onOpenLists,
   onOpenHistory,
+  onOpenUsers,
   onOpenSubscription,
   onOpenAdmin,
   onLogout,
@@ -144,6 +146,7 @@ export default function ProfilePage({
   const actions = {
     lists: onOpenLists,
     history: onOpenHistory,
+    users: onOpenUsers,
     subscription: onOpenSubscription,
     admin: onOpenAdmin,
     logout: onLogout,
