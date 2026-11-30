@@ -11,28 +11,34 @@ public class ReviewInteractionService : IReviewInteractionService
     private readonly IReviewInteractionRepository _interactionRepository;
     private readonly IMovieRepository _movieRepository;
     private readonly INotificationRepository _notificationRepository;
+    private readonly ISocialRepository _socialRepository;
 
     public ReviewInteractionService(
         IReviewInteractionRepository interactionRepository,
         IMovieRepository movieRepository,
-        INotificationRepository notificationRepository)
+        INotificationRepository notificationRepository,
+        ISocialRepository socialRepository)
     {
         _interactionRepository = interactionRepository;
         _movieRepository = movieRepository;
         _notificationRepository = notificationRepository;
+        _socialRepository = socialRepository;
     }
 
     public async Task<List<ReplyResponseDto>> GetRepliesAsync(Guid reviewId, Guid? viewerId)
     {
-        await GetVisibleReviewAsync(reviewId);
+        await GetVisibleReviewAsync(reviewId, viewerId);
 
         var replies = await _interactionRepository.GetRepliesAsync(reviewId, viewerId);
-        return replies.Select(ToResponse).ToList();
+        var hidden = viewerId is Guid viewer
+            ? await _socialRepository.GetBlockRelatedIdsAsync(viewer)
+            : new HashSet<Guid>();
+        return replies.Select(reply => ToResponse(reply, hidden.Contains(reply.Reply.UserId))).ToList();
     }
 
     public async Task<ReplyResponseDto> AddReplyAsync(Guid reviewId, Guid userId, CreateReplyRequestDto request)
     {
-        var review = await GetVisibleReviewAsync(reviewId);
+        var review = await GetVisibleReviewAsync(reviewId, userId);
 
         // Resposta a uma resposta: ela tem de ser desta avaliação e ainda existir
         ReviewReply? parent = null;
@@ -40,6 +46,8 @@ public class ReviewInteractionService : IReviewInteractionService
         {
             parent = await _interactionRepository.GetReplyAsync(parentId);
             if (parent == null || parent.ReviewId != reviewId)
+                throw new ReplyNotFoundException();
+            if (await IsBlockedWithAsync(userId, parent.UserId))
                 throw new ReplyNotFoundException();
             if (parent.IsDeleted)
                 throw new InvalidReplyException("Essa resposta foi excluída e não pode mais ser respondida.");
@@ -58,7 +66,7 @@ public class ReviewInteractionService : IReviewInteractionService
 
         var created = await _interactionRepository.GetReplyWithAuthorAsync(reply.Id, userId)
             ?? throw new ReplyNotFoundException();
-        return ToResponse(created);
+        return ToResponse(created, hidden: false);
     }
 
     // Quem escreveu exclui. Se a resposta já tiver respostas, ela vira "resposta excluída"
@@ -98,7 +106,7 @@ public class ReviewInteractionService : IReviewInteractionService
 
     public async Task<LikeStateDto> SetReviewLikeAsync(Guid reviewId, Guid userId, bool liked)
     {
-        var review = await GetVisibleReviewAsync(reviewId);
+        var review = await GetVisibleReviewAsync(reviewId, userId);
 
         if (await _interactionRepository.SetReviewLikeAsync(userId, reviewId, liked))
         {
@@ -118,9 +126,9 @@ public class ReviewInteractionService : IReviewInteractionService
     public async Task<LikeStateDto> SetReplyLikeAsync(Guid replyId, Guid userId, bool liked)
     {
         var reply = await _interactionRepository.GetReplyAsync(replyId);
-        if (reply == null || reply.IsDeleted)
+        if (reply == null || reply.IsDeleted || await IsBlockedWithAsync(userId, reply.UserId))
             throw new ReplyNotFoundException();
-        var review = await GetVisibleReviewAsync(reply.ReviewId);
+        var review = await GetVisibleReviewAsync(reply.ReviewId, userId);
 
         if (await _interactionRepository.SetReplyLikeAsync(userId, replyId, liked))
         {
@@ -149,7 +157,8 @@ public class ReviewInteractionService : IReviewInteractionService
 
     // A avaliação precisa existir e o filme precisa estar visível para quem pede
     // (filmes acima da classificação indicativa do usuário se comportam como inexistentes)
-    private async Task<Review> GetVisibleReviewAsync(Guid reviewId)
+    // Avaliação de alguém que tem bloqueio com quem pede também se comporta como inexistente
+    private async Task<Review> GetVisibleReviewAsync(Guid reviewId, Guid? viewerId)
     {
         var review = await _interactionRepository.GetReviewAsync(reviewId)
             ?? throw new ReviewNotFoundByIdException();
@@ -157,20 +166,28 @@ public class ReviewInteractionService : IReviewInteractionService
         if (await _movieRepository.GetByIdAsync(review.MovieId) == null)
             throw new ReviewNotFoundByIdException();
 
+        if (viewerId is Guid viewer && await IsBlockedWithAsync(viewer, review.UserId))
+            throw new ReviewNotFoundByIdException();
+
         return review;
     }
 
-    private static ReplyResponseDto ToResponse(ReplyWithAuthor item) => new()
+    private async Task<bool> IsBlockedWithAsync(Guid userId, Guid otherId) =>
+        userId != otherId && await _socialRepository.IsBlockedEitherWayAsync(userId, otherId);
+
+    private static ReplyResponseDto ToResponse(ReplyWithAuthor item, bool hidden) => new()
     {
         Id = item.Reply.Id,
         ReviewId = item.Reply.ReviewId,
         ParentReplyId = item.Reply.ParentReplyId,
-        UserId = item.Reply.UserId,
-        UserName = item.AuthorName,
+        // Resposta oculta não mostra quem escreveu
+        UserId = hidden ? Guid.Empty : item.Reply.UserId,
+        UserName = hidden ? string.Empty : item.AuthorName,
         // Mesma rota usada pelo UserController
-        UserPhotoUrl = item.AuthorHasPhoto ? $"/api/users/{item.Reply.UserId}/photo" : null,
-        Comment = item.Reply.IsDeleted ? string.Empty : item.Reply.Comment,
+        UserPhotoUrl = !hidden && item.AuthorHasPhoto ? $"/api/users/{item.Reply.UserId}/photo" : null,
+        Comment = item.Reply.IsDeleted || hidden ? string.Empty : item.Reply.Comment,
         IsDeleted = item.Reply.IsDeleted,
+        IsHidden = hidden && !item.Reply.IsDeleted,
         CreatedAt = item.Reply.CreatedAt,
         LikeCount = item.LikeCount,
         LikedByMe = item.LikedByViewer,

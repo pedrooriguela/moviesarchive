@@ -36,6 +36,8 @@ CREATE TABLE "Users" (
     "Name" text NOT NULL,
     "Email" text NOT NULL,
     "Password" text NOT NULL,
+    -- Perfil privado: só seguidores aprovados veem avaliações, listas e seguidores
+    "IsPrivate" boolean NOT NULL DEFAULT false,
     "PhotoData" bytea,
     "PhotoContentType" text,
     "PasswordResetToken" text,
@@ -79,6 +81,8 @@ CREATE INDEX "IX_RefreshTokens_UserId" ON "RefreshTokens" ("UserId");
 CREATE TABLE "UserFollowers" (
     "FollowerId" uuid NOT NULL,
     "FollowingId" uuid NOT NULL,
+    -- Falso enquanto o pedido para seguir um perfil privado espera resposta
+    "IsAccepted" boolean NOT NULL DEFAULT true,
     "CreatedAt" timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "PK_UserFollowers" PRIMARY KEY ("FollowerId", "FollowingId"),
     CONSTRAINT "FK_UserFollowers_Users_FollowerId"
@@ -90,6 +94,23 @@ CREATE TABLE "UserFollowers" (
 );
 
 CREATE INDEX "IX_UserFollowers_FollowingId" ON "UserFollowers" ("FollowingId");
+CREATE INDEX "IX_UserFollowers_Pending" ON "UserFollowers" ("FollowingId", "CreatedAt") WHERE NOT "IsAccepted";
+
+-- Bloqueios: quem bloqueou (BlockerId) e quem foi bloqueado (BlockedId)
+CREATE TABLE "UserBlocks" (
+    "BlockerId" uuid NOT NULL,
+    "BlockedId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "PK_UserBlocks" PRIMARY KEY ("BlockerId", "BlockedId"),
+    CONSTRAINT "FK_UserBlocks_Users_BlockerId"
+        FOREIGN KEY ("BlockerId") REFERENCES "Users" ("Id") ON DELETE CASCADE,
+    CONSTRAINT "FK_UserBlocks_Users_BlockedId"
+        FOREIGN KEY ("BlockedId") REFERENCES "Users" ("Id") ON DELETE CASCADE,
+    CONSTRAINT "CK_UserBlocks_NoSelfBlock"
+        CHECK ("BlockerId" <> "BlockedId")
+);
+
+CREATE INDEX "IX_UserBlocks_BlockedId" ON "UserBlocks" ("BlockedId");
 
 -- ============================================================
 -- 4. FILMES
@@ -278,8 +299,10 @@ CREATE TABLE "Notifications" (
         FOREIGN KEY ("ResponseId") REFERENCES "Responses" ("Id") ON DELETE CASCADE,
     CONSTRAINT "CK_Notifications_Type"
         CHECK ("Type" IN ('ReviewLiked', 'ReplyLiked', 'ReviewReplied', 'ReplyReplied',
-                          'PlanInviteReceived', 'PlanInviteAccepted', 'PlanInviteDeclined')),
-    -- Avisos de avaliação têm filme e avaliação; avisos de plano têm só o convite
+                          'PlanInviteReceived', 'PlanInviteAccepted', 'PlanInviteDeclined',
+                          'NewFollower', 'FollowRequested', 'FollowAccepted')),
+    -- Avisos de avaliação têm filme e avaliação; avisos de plano têm só o convite;
+    -- avisos de seguidores não apontam para nada além das duas pessoas
     CONSTRAINT "CK_Notifications_Target"
         CHECK (
             ("Type" IN ('ReviewLiked', 'ReplyLiked', 'ReviewReplied', 'ReplyReplied')
@@ -288,6 +311,9 @@ CREATE TABLE "Notifications" (
             ("Type" IN ('PlanInviteReceived', 'PlanInviteAccepted', 'PlanInviteDeclined')
                 AND "FamilyInviteId" IS NOT NULL
                 AND "MovieId" IS NULL AND "ReviewId" IS NULL AND "ResponseId" IS NULL)
+            OR
+            ("Type" IN ('NewFollower', 'FollowRequested', 'FollowAccepted')
+                AND "MovieId" IS NULL AND "ReviewId" IS NULL AND "ResponseId" IS NULL AND "FamilyInviteId" IS NULL)
         )
 );
 

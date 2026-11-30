@@ -42,6 +42,25 @@ public class NotificationRepository : INotificationRepository
             .Where(item => item.UserId == userId && item.FamilyInviteId == inviteId && item.ReadAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(item => item.ReadAt, (DateTimeOffset?)DateTimeOffset.UtcNow));
 
+    public Task DeleteFollowAsync(Guid followerId, Guid followingId) =>
+        _dbContext.Notifications
+            .Where(item => item.ActorId == followerId && item.UserId == followingId &&
+                (item.Type == NotificationType.NewFollower || item.Type == NotificationType.FollowRequested))
+            .ExecuteDeleteAsync();
+
+    public Task MarkFollowRequestReadAsync(Guid userId, Guid followerId) =>
+        _dbContext.Notifications
+            .Where(item => item.UserId == userId && item.ActorId == followerId &&
+                item.Type == NotificationType.FollowRequested && item.ReadAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.ReadAt, (DateTimeOffset?)DateTimeOffset.UtcNow));
+
+    public Task DeleteBetweenAsync(Guid userId, Guid otherId) =>
+        _dbContext.Notifications
+            .Where(item =>
+                (item.UserId == userId && item.ActorId == otherId) ||
+                (item.UserId == otherId && item.ActorId == userId))
+            .ExecuteDeleteAsync();
+
     public async Task<(List<Notification> Items, int TotalCount)> GetPageAsync(Guid userId, int page, int pageSize)
     {
         var query = _dbContext.Notifications

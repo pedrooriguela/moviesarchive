@@ -25,6 +25,9 @@ public class NotificationResponseDto
     // Closed (venceu, foi cancelado ou o plano acabou)
     public string? InviteStatus { get; set; }
 
+    // Só em FollowRequested: Pending (dá para aceitar ou recusar), Accepted ou Closed (recusado ou desfeito)
+    public string? FollowRequestStatus { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public bool IsRead { get; set; }
 }

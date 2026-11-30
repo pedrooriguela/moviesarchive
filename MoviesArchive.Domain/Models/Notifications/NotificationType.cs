@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace MoviesArchive.Domain.Models.Notifications;
 
-// O que aconteceu: com algo que o usuário escreveu, ou com um convite do plano familiar
+// O que aconteceu: com algo que o usuário escreveu, com um convite do plano familiar ou com seguidores
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum NotificationType
 {
@@ -25,7 +25,16 @@ public enum NotificationType
     PlanInviteAccepted,
 
     // Quem o usuário (titular) convidou recusou o convite
-    PlanInviteDeclined
+    PlanInviteDeclined,
+
+    // Alguém começou a seguir o usuário (perfil público)
+    NewFollower,
+
+    // Alguém pediu para seguir o usuário (perfil privado); dá para aceitar ou recusar pelo sino
+    FollowRequested,
+
+    // O usuário pediu para seguir alguém de perfil privado e foi aceito
+    FollowAccepted
 }
 
 public static class NotificationTypeExtensions
@@ -34,4 +43,9 @@ public static class NotificationTypeExtensions
         type is NotificationType.PlanInviteReceived
             or NotificationType.PlanInviteAccepted
             or NotificationType.PlanInviteDeclined;
+
+    public static bool IsAboutFollow(this NotificationType type) =>
+        type is NotificationType.NewFollower
+            or NotificationType.FollowRequested
+            or NotificationType.FollowAccepted;
 }

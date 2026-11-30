@@ -6,10 +6,17 @@ import * as mock from '../mocks/notifications.js'
 // Tipos de avaliação: ReviewLiked, ReplyLiked, ReviewReplied, ReplyReplied (com movieId e reviewId).
 // Tipos de plano: PlanInviteReceived, PlanInviteAccepted, PlanInviteDeclined (com inviteId, planName e
 // inviteStatus: Pending, Accepted, Declined ou Closed). Responder o convite: services/subscriptions.js.
+// Tipos de seguidores: NewFollower, FollowRequested (com followRequestStatus: Pending, Accepted ou Closed)
+// e FollowAccepted. Só têm quem fez (actorId). Responder o pedido: services/social.js.
 
-// Avisos de plano levam à página "Minha assinatura"; os demais, à conversa no filme
+// Avisos de plano levam à página "Minha assinatura"; os de seguidores, ao perfil de quem fez;
+// os demais, à conversa no filme
 export function isPlanNotification(notification) {
   return notification.type.startsWith('PlanInvite')
+}
+
+export function isFollowNotification(notification) {
+  return ['NewFollower', 'FollowRequested', 'FollowAccepted'].includes(notification.type)
 }
 
 /** GET /api/notifications/me — { items, page, pageSize, totalCount, totalPages, unreadCount } */

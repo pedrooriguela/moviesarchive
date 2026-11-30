@@ -121,6 +121,9 @@ public class UserRepository : IUserRepository
             $"DELETE FROM \"UserFavorites\" WHERE \"UserId\" = {id}");
         await _dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"DELETE FROM \"UserFollowers\" WHERE \"FollowerId\" = {id} OR \"FollowingId\" = {id}");
+        await _dbContext.UserBlocks
+            .Where(block => block.BlockerId == id || block.BlockedId == id)
+            .ExecuteDeleteAsync();
         // Ninguém mais entra nesta conta: as sessões abertas acabam
         await _dbContext.RefreshTokens
             .Where(token => token.UserId == id)

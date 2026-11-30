@@ -13,10 +13,13 @@ import HistoryPage from './pages/HistoryPage.jsx'
 import PlansPage from './pages/PlansPage.jsx'
 import SubscriptionPage from './pages/SubscriptionPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
+import CommunityPage from './pages/CommunityPage.jsx'
+import UserProfilePage from './pages/UserProfilePage.jsx'
+import { OpenUserContext } from './components/userLinkContext.js'
 import Avatar from './components/Avatar.jsx'
 import Dialog from './components/Dialog.jsx'
 import NotificationBell from './components/NotificationBell.jsx'
-import { isPlanNotification } from './services/notifications.js'
+import { isFollowNotification, isPlanNotification } from './services/notifications.js'
 import { clearToken, getUserFromToken, isTokenExpiring, loadToken, saveToken } from './services/token.js'
 import { getMyProfile, logout, onSessionChange, refreshSession } from './services/api.js'
 import './App.css'
@@ -36,7 +39,16 @@ const initialRoute = getInitialRoute()
 const DIALOG_TITLES = { login: 'Entrar', signup: 'Criar nova conta' }
 
 // Texto do "Voltar" da ficha, conforme a tela de onde o filme foi aberto
-const MOVIE_BACK_LABELS = { lists: 'Voltar às listas', history: 'Voltar ao histórico' }
+const MOVIE_BACK_LABELS = { lists: 'Voltar às listas', history: 'Voltar ao histórico', user: 'Voltar ao perfil' }
+
+// Texto do "Voltar" do perfil de outra pessoa, conforme a tela de onde ele foi aberto
+const USER_BACK_LABELS = {
+  home: 'Voltar ao início',
+  movie: 'Voltar à ficha',
+  community: 'Voltar à comunidade',
+  profile: 'Voltar ao meu perfil',
+  user: 'Voltar ao perfil anterior',
+}
 
 // Texto do "Voltar" dos planos, conforme a tela de onde a pessoa veio
 const PLANS_BACK_LABELS = { movie: 'Voltar à ficha', subscription: 'Voltar à minha assinatura' }
@@ -65,6 +77,10 @@ function App() {
   const [plansNotice, setPlansNotice] = useState('') // aviso no topo dos planos, ex.: vindo do play
   const [plansReturn, setPlansReturn] = useState('home') // para onde o "Voltar" dos planos leva
   const [selectedListId, setSelectedListId] = useState(null) // lista aberta em "Minhas listas", para voltar a ela
+  const [selectedUserId, setSelectedUserId] = useState(null) // perfil aberto (de outra pessoa ou o próprio)
+  // Telas por onde se chegou ao perfil aberto: o "Voltar" desfaz um passo de cada vez
+  const [userTrail, setUserTrail] = useState([])
+  const [communityTab, setCommunityTab] = useState('search')
 
   // O JWT vencido não encerra a sessão: o authFetch o renova. Quem encerra é o refresh token recusado.
   const user = restoring ? null : getUserFromToken(token, { allowExpired: true })
@@ -179,6 +195,7 @@ function App() {
   }
 
   function goHome() {
+    setUserTrail([])
     setAuthenticatedView('home')
     setHomeVisit((count) => count + 1)
   }
@@ -194,7 +211,35 @@ function App() {
   function leaveMovie() {
     if (movieOrigin === 'lists') setAuthenticatedView('lists')
     else if (movieOrigin === 'history') setAuthenticatedView('history')
+    else if (movieOrigin === 'user' && selectedUserId) setAuthenticatedView('user')
     else goHome()
+  }
+
+  // Perfil de alguém: guarda a tela atual (e o perfil aberto, se for o caso) para o "Voltar"
+  function openUser(userId) {
+    if (authenticatedView === 'user' && userId === selectedUserId) return
+    setUserTrail((trail) => [...trail, { view: authenticatedView, userId: selectedUserId }])
+    setSelectedUserId(userId)
+    setAuthenticatedView('user')
+    window.scrollTo(0, 0)
+  }
+
+  function leaveUser() {
+    const previous = userTrail[userTrail.length - 1]
+    setUserTrail((trail) => trail.slice(0, -1))
+    if (!previous || previous.view === 'home') {
+      goHome()
+      return
+    }
+    if (previous.view === 'user') setSelectedUserId(previous.userId)
+    setAuthenticatedView(previous.view)
+    window.scrollTo(0, 0)
+  }
+
+  function openCommunity(tab = 'search') {
+    setCommunityTab(tab)
+    setAuthenticatedView('community')
+    window.scrollTo(0, 0)
   }
 
   // Minhas listas, histórico, assinatura, administração e sair ficam dentro do perfil
@@ -237,7 +282,10 @@ function App() {
     window.scrollTo(0, 0)
   }
 
+  const userBackLabel = USER_BACK_LABELS[userTrail[userTrail.length - 1]?.view] ?? 'Voltar ao início'
+
   return (
+    <OpenUserContext.Provider value={user ? openUser : null}>
       <main className="app">
         <header className="app-header">
           {user ? (
@@ -264,7 +312,9 @@ function App() {
               <NotificationBell
                   token={token}
                   onOpen={(notification) =>
-                      isPlanNotification(notification)
+                      isFollowNotification(notification)
+                        ? openUser(notification.actorId)
+                        : isPlanNotification(notification)
                         ? openSubscription()
                         : openMovie(notification.movieId, 'home', {
                             reviewId: notification.reviewId,
@@ -332,6 +382,8 @@ function App() {
                     onProfileUpdated={setProfile}
                     onAccountDeleted={handleAccountDeleted}
                     onOpenLists={() => openFromProfile('lists')}
+                    onOpenCommunity={() => openCommunity()}
+                    onOpenMyPublicProfile={() => openUser(user.id)}
                     onOpenHistory={() => openFromProfile('history')}
                     onOpenSubscription={() => openFromProfile('subscription')}
                     onOpenAdmin={() => openFromProfile('admin')}
@@ -387,6 +439,25 @@ function App() {
                     onBack={openProfile}
                     onOpenMovie={(movieId) => openMovie(movieId, 'lists')}
                 />
+            ) : authenticatedView === 'community' ? (
+                <CommunityPage
+                    key={communityTab}
+                    token={token}
+                    user={activeUser}
+                    initialTab={communityTab}
+                    onBack={openProfile}
+                />
+            ) : authenticatedView === 'user' && selectedUserId ? (
+                <UserProfilePage
+                    key={selectedUserId}
+                    userId={selectedUserId}
+                    token={token}
+                    me={activeUser}
+                    backLabel={userBackLabel}
+                    onBack={leaveUser}
+                    onOpenMovie={(movieId) => openMovie(movieId, 'user')}
+                    onOpenMyProfile={openProfile}
+                />
             ) : authenticatedView === 'admin' && activeUser.isAdmin ? (
                 <AdminPage
                     token={token}
@@ -432,6 +503,7 @@ function App() {
             </Dialog>
         )}
       </main>
+    </OpenUserContext.Provider>
   )
 }
 

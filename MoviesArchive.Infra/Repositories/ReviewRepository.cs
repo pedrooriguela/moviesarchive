@@ -18,11 +18,13 @@ public class ReviewRepository : IReviewRepository
     public Task<Review?> GetByUserAndMovieAsync(Guid userId, Guid movieId) =>
         _dbContext.Reviews.FirstOrDefaultAsync(review => review.UserId == userId && review.MovieId == movieId);
 
-    public async Task<(List<ReviewWithAuthor> Items, int TotalCount)> GetByMovieAsync(Guid movieId, int page, int pageSize)
+    public async Task<(List<ReviewWithAuthor> Items, int TotalCount)> GetByMovieAsync(
+        Guid movieId, int page, int pageSize, IReadOnlyCollection<Guid> hiddenAuthorIds)
     {
+        var hidden = hiddenAuthorIds.ToArray();
         var reviews = _dbContext.Reviews
             .AsNoTracking()
-            .Where(review => review.MovieId == movieId);
+            .Where(review => review.MovieId == movieId && !hidden.Contains(review.UserId));
 
         var totalCount = await reviews.CountAsync();
 

@@ -8,6 +8,7 @@ using MoviesArchive.Domain.Models.Plans;
 using MoviesArchive.Domain.Models.Subscriptions;
 using MoviesArchive.Domain.Models.Auth;
 using MoviesArchive.Domain.Models.Notifications;
+using MoviesArchive.Domain.Models.Social;
 using Microsoft.EntityFrameworkCore;
 
 namespace MoviesArchive.Infra.Database;
@@ -51,6 +52,10 @@ public class MoviesArchiveDbContext : DbContext
     public DbSet<Plan> Plans => Set<Plan>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<FamilyInvite> FamilyInvites => Set<FamilyInvite>();
+
+    // Social: quem segue quem (com pedidos pendentes) e bloqueios
+    public DbSet<UserFollow> UserFollows => Set<UserFollow>();
+    public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -225,6 +230,21 @@ public class MoviesArchiveDbContext : DbContext
 
         // Integrantes: cada usuário aponta para a assinatura ativa de que faz parte.
         // Junto com Subscriptions.OwnerId, as duas tabelas apontam uma para a outra.
+        // ---- Social
+        modelBuilder.Entity<User>().Ignore(user => user.IsRemoved);
+
+        modelBuilder.Entity<UserFollow>(follow =>
+        {
+            follow.ToTable("UserFollowers");
+            follow.HasKey(item => new { item.FollowerId, item.FollowingId });
+        });
+
+        modelBuilder.Entity<UserBlock>(block =>
+        {
+            block.ToTable("UserBlocks");
+            block.HasKey(item => new { item.BlockerId, item.BlockedId });
+        });
+
         modelBuilder.Entity<User>()
             .HasOne<Subscription>()
             .WithMany()

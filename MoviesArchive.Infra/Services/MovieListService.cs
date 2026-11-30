@@ -8,11 +8,14 @@ namespace MoviesArchive.Infra.Services;
 public class MovieListService : IMovieListService
 {
     private readonly IMovieListRepository _movieListRepository;
+    private readonly ISocialService _socialService;
 
     public MovieListService(
-        IMovieListRepository movieListRepository)
+        IMovieListRepository movieListRepository,
+        ISocialService socialService)
     {
         _movieListRepository = movieListRepository;
+        _socialService = socialService;
     }
 
     public async Task<ListResponseDto> CreateAsync(Guid userId, CreateListRequestDto request)
@@ -36,7 +39,8 @@ public class MovieListService : IMovieListService
     {
         var list = await _movieListRepository.GetVisibleByIdAsync(listId, requesterId);
 
-        if (list == null)
+        // Lista pública de perfil privado (ou de quem tem bloqueio com quem pede) também é tratada como inexistente
+        if (list == null || !await _socialService.CanViewContentAsync(list.UserId, requesterId))
             throw new ListNotFoundException();
 
         return ToResponse(list);
@@ -47,6 +51,10 @@ public class MovieListService : IMovieListService
         // Nas próprias listas, a watchlist sempre aparece, mesmo antes do primeiro filme
         if (ownerId == requesterId)
             await _movieListRepository.GetOrCreateWatchlistAsync(ownerId);
+
+        // Perfil privado (sem ser seguidor aprovado) ou bloqueio: nenhuma lista aparece
+        if (!await _socialService.CanViewContentAsync(ownerId, requesterId))
+            return [];
 
         var lists = await _movieListRepository.GetVisibleByUserIdAsync(ownerId, requesterId);
         return lists.Select(ToResponse).ToList();
