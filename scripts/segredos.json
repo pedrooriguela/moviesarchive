@@ -1,0 +1,12 @@
+{
+  "PostgresSettings:ConnectionString": "Host=143.107.102.29;Port=65432;Database=t3_grupo_6;Username=admin_t3_g6;Password=3PhT9zQvER",
+  "JwtSettings:Key": "K7x9mP2vL8qR4wT6yU1zA3bC5dE8fG0hJ2kM4nO6pQ8sV1xW3zY5cB7dF9gH1jL=",
+  "JwtSettings:Issuer": "MoviesArchive",
+  "JwtSettings:Audience": "MoviesArchive",
+  "SmtpSettings:Host": "smtp.gmail.com",
+  "SmtpSettings:Port": "587",
+  "SmtpSettings:Username": "noreply.booksarchive@gmail.com",
+  "SmtpSettings:Password": "kznw glgl uyjc ifnu",
+  "SmtpSettings:FromName": "MoviesArchive",
+  "SmtpSettings:FromEmail": "noreply.booksarchive@gmail.com"
+}
