@@ -23,6 +23,8 @@ SCRIPTS=(
   2026-11-17_admin_e_watchlist_nas_listas.sql
   2026-11-17_notificacoes_plano.sql
   2026-11-30_social.sql
+  2026-11-30_filmes_dominio_publico.sql
+  2026-11-30_mais_filmes_dominio_publico.sql
 )
 
 command -v psql >/dev/null 2>&1 || { echo "ERRO: o psql não está instalado (README, Pré-requisitos)."; exit 1; }

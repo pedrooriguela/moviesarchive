@@ -21,7 +21,9 @@ $Scripts = @(
     '2026-11-17_notificacoes.sql',
     '2026-11-17_admin_e_watchlist_nas_listas.sql',
     '2026-11-17_notificacoes_plano.sql',
-    '2026-11-30_social.sql'
+    '2026-11-30_social.sql',
+    '2026-11-30_filmes_dominio_publico.sql',
+    '2026-11-30_mais_filmes_dominio_publico.sql'
 )
 
 if (-not (Get-Command psql -ErrorAction SilentlyContinue)) {
