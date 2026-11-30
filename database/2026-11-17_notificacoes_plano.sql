@@ -25,21 +25,39 @@ BEGIN
     END IF;
 END $$;
 
-ALTER TABLE "Notifications" DROP CONSTRAINT IF EXISTS "CK_Notifications_Type";
-ALTER TABLE "Notifications" ADD CONSTRAINT "CK_Notifications_Type"
-    CHECK ("Type" IN ('ReviewLiked', 'ReplyLiked', 'ReviewReplied', 'ReplyReplied',
-                      'PlanInviteReceived', 'PlanInviteAccepted', 'PlanInviteDeclined'));
+-- As regras de tipo só são redefinidas se ainda não aceitarem os avisos de plano. Um script
+-- posterior (2026-11-30_social.sql) amplia as mesmas regras; recriá-las aqui, ao rodar de novo,
+-- voltaria à lista antiga e recusaria os avisos de seguidores já gravados.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'CK_Notifications_Type'
+          AND pg_get_constraintdef(oid) LIKE '%PlanInviteReceived%'
+    ) THEN
+        ALTER TABLE "Notifications" DROP CONSTRAINT IF EXISTS "CK_Notifications_Type";
+        ALTER TABLE "Notifications" ADD CONSTRAINT "CK_Notifications_Type"
+            CHECK ("Type" IN ('ReviewLiked', 'ReplyLiked', 'ReviewReplied', 'ReplyReplied',
+                              'PlanInviteReceived', 'PlanInviteAccepted', 'PlanInviteDeclined'));
+    END IF;
 
-ALTER TABLE "Notifications" DROP CONSTRAINT IF EXISTS "CK_Notifications_Target";
-ALTER TABLE "Notifications" ADD CONSTRAINT "CK_Notifications_Target"
-    CHECK (
-        ("Type" IN ('ReviewLiked', 'ReplyLiked', 'ReviewReplied', 'ReplyReplied')
-            AND "MovieId" IS NOT NULL AND "ReviewId" IS NOT NULL AND "FamilyInviteId" IS NULL)
-        OR
-        ("Type" IN ('PlanInviteReceived', 'PlanInviteAccepted', 'PlanInviteDeclined')
-            AND "FamilyInviteId" IS NOT NULL
-            AND "MovieId" IS NULL AND "ReviewId" IS NULL AND "ResponseId" IS NULL)
-    );
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'CK_Notifications_Target'
+          AND pg_get_constraintdef(oid) LIKE '%PlanInviteReceived%'
+    ) THEN
+        ALTER TABLE "Notifications" DROP CONSTRAINT IF EXISTS "CK_Notifications_Target";
+        ALTER TABLE "Notifications" ADD CONSTRAINT "CK_Notifications_Target"
+            CHECK (
+                ("Type" IN ('ReviewLiked', 'ReplyLiked', 'ReviewReplied', 'ReplyReplied')
+                    AND "MovieId" IS NOT NULL AND "ReviewId" IS NOT NULL AND "FamilyInviteId" IS NULL)
+                OR
+                ("Type" IN ('PlanInviteReceived', 'PlanInviteAccepted', 'PlanInviteDeclined')
+                    AND "FamilyInviteId" IS NOT NULL
+                    AND "MovieId" IS NULL AND "ReviewId" IS NULL AND "ResponseId" IS NULL)
+            );
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS "IX_Notifications_FamilyInviteId" ON "Notifications" ("FamilyInviteId");
 

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 // Capa ilustrada original. Se o filme tiver PosterUrl no banco, a imagem real é usada.
 const PALETTES = [
   { bg: '#000080', shape: '#f2b630', accent: '#d8d3c0' },
@@ -64,7 +65,20 @@ function Composition({ kind, palette }) {
 }
 
 export default function MovieArt({ movie, variant = 'poster' }) {
-  if (movie.posterUrl) return <img className="movie-art" src={movie.posterUrl} alt="" />
+  // Pôster que não carrega (link quebrado ou fora do ar) dá lugar à capa ilustrada
+  const [failedUrl, setFailedUrl] = useState(null)
+  if (movie.posterUrl && movie.posterUrl !== failedUrl) {
+    return (
+      <img
+        className="movie-art"
+        src={movie.posterUrl}
+        alt=""
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailedUrl(movie.posterUrl)}
+      />
+    )
+  }
 
   const palette = PALETTES[hashOf(movie.title) % PALETTES.length]
   const kind = hashOf(movie.id) % 4

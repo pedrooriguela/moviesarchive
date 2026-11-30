@@ -124,6 +124,8 @@ Ele para no primeiro erro. Como cada arquivo é uma transação, o script que fa
 | 5 | `2026-11-17_admin_e_watchlist_nas_listas.sql` | `Users.IsAdmin`, remoção de filmes que mantém o histórico e watchlist dentro de "Minhas listas" |
 | 6 | `2026-11-17_notificacoes_plano.sql` | Avisos de convite do plano familiar |
 | 7 | `2026-11-30_social.sql` | Perfil privado, pedidos para seguir, bloqueio e avisos de seguidores |
+| 8 | `2026-11-30_filmes_dominio_publico.sql` | 10 filmes em domínio público com vídeo e pôster (4 já estavam no catálogo e ganham vídeo; 6 são novos) |
+| 9 | `2026-11-30_mais_filmes_dominio_publico.sql` | Mais 10 filmes em domínio público com vídeo e capa |
 
 ```bash
 psql "host=143.107.102.29 port=65432 dbname=t3_grupo_6 user=admin_t3_g6" -f database/<nome do script>.sql
@@ -137,7 +139,7 @@ UPDATE "Users" SET "IsAdmin" = true WHERE "Name" = 'seu_nome_de_usuario';
 
 Os próximos administradores são adicionados por quem já é administrador, em **Meu perfil → Administração → Administradores**. Nessa tela também ficam as estatísticas de uso e o cadastro de filmes (inclusive o endereço do vídeo). Quem não é administrador recebe `403` nas rotas `/api/admin/*`.
 
-**Vídeo dos filmes.** O script 3 já coloca vídeo em *A Noite dos Mortos-Vivos* (1968, domínio público), se o filme estiver no banco. Para outros, cadastre o endereço no painel do administrador, ou grave direto em `VideoUrl` o link de um arquivo **MP4 (H.264)** ou **WebM**. O Internet Archive tem muitos filmes antigos em domínio público, com links do tipo `https://archive.org/download/<item>/<arquivo>.mp4`. Filme sem vídeo aparece com o botão "Vídeo indisponível", e o endereço só é enviado ao front depois de a API conferir a assinatura.
+**Vídeo dos filmes.** O script 8 deixa 10 filmes em domínio público prontos para assistir: *Viagem à Lua*, *O Gabinete do Dr. Caligari*, *Nosferatu*, *Bancando o Águia*, *O Fantasma da Ópera*, *A General*, *Jejum de Amor*, *Curva do Destino*, *Carnaval das Almas* e *A Noite dos Mortos-Vivos*. O script 9 acrescenta mais 10: *O Homem Mosca*, *Steamboat Bill Jr.*, *O Mundo Perdido*, *Irene, a Teimosa*, *Nada É Sagrado*, *Com as Horas Contadas*, *The Hitch-Hiker*, *A Casa dos Maus Espíritos*, *A Pequena Loja dos Horrores* e *Mortos que Matam*. Os vídeos vêm do Internet Archive e os pôsteres do Wikimedia Commons; pôster que não carregar dá lugar à capa ilustrada. Para outros filmes, cadastre o endereço no painel do administrador, ou grave direto em `VideoUrl` o link de um arquivo **MP4 (H.264)** ou **WebM**. O Internet Archive tem muitos filmes antigos em domínio público, com links do tipo `https://archive.org/download/<item>/<arquivo>.mp4`. Filme sem vídeo aparece com o botão "Vídeo indisponível", e o endereço só é enviado ao front depois de a API conferir a assinatura.
 
 **Scripts que apagam dados** (não entram no `atualizar-banco` e não têm volta). Rode só quando **todo o grupo** já estiver com a API nova:
 
@@ -265,7 +267,7 @@ Este roteiro passa por todas as funcionalidades em cerca de 15 minutos. Algumas 
 1. **Banco atualizado** (passo 2.2) e **tudo no ar** (passo 4). Abra `http://localhost:5173`.
 2. **Duas contas, criadas pelo próprio site** em **Criar conta**: `ana` e `bia`, ambas maiores de 18 anos (a data de nascimento é pedida no cadastro). Opcional: uma terceira, menor de idade, para ver a restrição por faixa etária.
 3. **Ana administradora:** no banco, rode `UPDATE "Users" SET "IsAdmin" = true WHERE "Name" = 'ana';` e entre de novo com a Ana.
-4. **Um filme com vídeo:** em **Meu perfil → Administração → Filmes**, edite um filme e preencha o endereço do vídeo, por exemplo `https://archive.org/download/Night.Of.The.Living.Dead_1080p/NightOfTheLivingDead_720p_512kb.mp4`.
+4. **Filmes com vídeo:** os scripts de banco 8 e 9 (passo 2.2) deixam 20 filmes prontos para assistir, como *Nosferatu* e *A General*.
 5. **Janela normal com a Ana**, **janela anônima com a Bia.**
 
 ### Roteiro
