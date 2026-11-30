@@ -6,6 +6,7 @@ namespace MoviesArchive.Domain.Models.Notifications;
 // - avaliação: curtiu ou respondeu algo do usuário; MovieId e ReviewId preenchidos e ReplyId é a
 //   resposta curtida, ou a resposta nova (quando é aviso de resposta)
 // - plano familiar: convidou o usuário, ou aceitou/recusou o convite dele; só FamilyInviteId preenchido
+// - seguidores: começou a seguir, pediu para seguir ou aceitou o pedido; só as duas pessoas
 public class Notification : Entity
 {
     public Notification(Guid userId, Guid actorId, NotificationType type, Guid? movieId, Guid? reviewId, Guid? replyId, Guid? familyInviteId = null)
@@ -43,6 +44,14 @@ public class Notification : Entity
                 throw new ArgumentException("Tipo de aviso não é de plano.", nameof(type));
 
             return new(userId, actorId, type, null, null, null, familyInviteId);
+        }
+
+        public static Notification CreateForFollow(Guid userId, Guid actorId, NotificationType type)
+        {
+            if (!type.IsAboutFollow())
+                throw new ArgumentException("Tipo de aviso não é de seguidores.", nameof(type));
+
+            return new(userId, actorId, type, null, null, null);
         }
     }
 }

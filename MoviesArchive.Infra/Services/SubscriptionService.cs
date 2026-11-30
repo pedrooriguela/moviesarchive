@@ -20,17 +20,20 @@ public class SubscriptionService : ISubscriptionService
     private readonly ISubscriptionRepository _subscriptions;
     private readonly IUserRepository _users;
     private readonly INotificationRepository _notifications;
+    private readonly ISocialRepository _social;
     private readonly ILogger<SubscriptionService> _logger;
 
     public SubscriptionService(
         ISubscriptionRepository subscriptions,
         IUserRepository users,
         INotificationRepository notifications,
+        ISocialRepository social,
         ILogger<SubscriptionService> logger)
     {
         _subscriptions = subscriptions;
         _users = users;
         _notifications = notifications;
+        _social = social;
         _logger = logger;
     }
 
@@ -146,7 +149,8 @@ public class SubscriptionService : ISubscriptionService
 
         var name = userName.Trim();
         var invitee = ReservedUserNames.IsReserved(name) ? null : await _users.GetByUsernameAsync(name);
-        if (invitee == null)
+        // Bloqueio em qualquer sentido: mesma resposta de usuário inexistente
+        if (invitee == null || (invitee.Id != owner.Id && await _social.IsBlockedEitherWayAsync(owner.Id, invitee.Id)))
             throw NotFound("user-not-found", "Nenhum usuário com esse nome.");
 
         if (invitee.Id == owner.Id)

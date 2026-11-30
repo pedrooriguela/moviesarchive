@@ -12,26 +12,33 @@ public class ReviewService : IReviewService
     private readonly IMovieRepository _movieRepository;
     private readonly IUserRepository _userRepository;
     private readonly IReviewInteractionRepository _interactionRepository;
+    private readonly ISocialRepository _socialRepository;
 
     public ReviewService(
         IReviewRepository reviewRepository,
         IWatchlistRepository watchlistRepository,
         IMovieRepository movieRepository,
         IUserRepository userRepository,
-        IReviewInteractionRepository interactionRepository)
+        IReviewInteractionRepository interactionRepository,
+        ISocialRepository socialRepository)
     {
         _reviewRepository = reviewRepository;
         _watchlistRepository = watchlistRepository;
         _movieRepository = movieRepository;
         _userRepository = userRepository;
         _interactionRepository = interactionRepository;
+        _socialRepository = socialRepository;
     }
 
     public async Task<MovieReviewsResponseDto> GetMovieReviewsAsync(Guid movieId, int page, int pageSize, Guid? viewerId)
     {
         await EnsureMovieExistsAsync(movieId);
 
-        var (items, totalCount) = await _reviewRepository.GetByMovieAsync(movieId, page, pageSize);
+        // Avaliações de quem tem bloqueio com quem vê não aparecem (a média e o histograma contam todas)
+        IReadOnlyCollection<Guid> hidden = viewerId is Guid viewer
+            ? await _socialRepository.GetBlockRelatedIdsAsync(viewer)
+            : Array.Empty<Guid>();
+        var (items, totalCount) = await _reviewRepository.GetByMovieAsync(movieId, page, pageSize, hidden);
         var counts = await _reviewRepository.CountByRatingAsync(movieId);
 
         // Índice 0 = 0,5 estrela ... índice 9 = 5 estrelas

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import DeleteAccountDialog from '../components/DeleteAccountDialog.jsx'
 import PixelIcon from '../components/PixelIcon.jsx'
+import PrivacySettings from '../components/social/PrivacySettings.jsx'
 import { formatDate, todayIso } from '../utils/dates.js'
 import { getMyProfile, getPhotoSrc, removeMyProfilePhoto, updateMyProfile, uploadMyProfilePhoto } from '../services/api.js'
 
@@ -8,6 +9,7 @@ import { getMyProfile, getPhotoSrc, removeMyProfilePhoto, updateMyProfile, uploa
 function shortcutsFor(user) {
   return [
     { id: 'lists', icon: 'lists', title: 'Minhas listas', text: 'Suas listas e a watchlist' },
+    { id: 'community', icon: 'community', title: 'Comunidade', text: 'Pessoas, seguidores e pedidos' },
     { id: 'history', icon: 'history', title: 'Meu histórico', text: 'Filmes que você assistiu' },
     { id: 'subscription', icon: 'subscription', title: 'Assinatura', text: 'Seu plano e a família' },
     user?.isAdmin && { id: 'admin', icon: 'admin', title: 'Administração', text: 'Catálogo e estatísticas' },
@@ -22,6 +24,8 @@ export default function ProfilePage({
   onProfileUpdated,
   onAccountDeleted,
   onOpenLists,
+  onOpenCommunity,
+  onOpenMyPublicProfile,
   onOpenHistory,
   onOpenSubscription,
   onOpenAdmin,
@@ -127,6 +131,7 @@ export default function ProfilePage({
 
   const actions = {
     lists: onOpenLists,
+    community: onOpenCommunity,
     history: onOpenHistory,
     subscription: onOpenSubscription,
     admin: onOpenAdmin,
@@ -280,6 +285,17 @@ export default function ProfilePage({
                   <button type="button" className="btn-primary" onClick={() => setIsEditing(true)}>
                     Editar perfil
                   </button>
+
+                  <PrivacySettings
+                    token={token}
+                    isPrivate={profile?.isPrivate}
+                    onChange={(isPrivate) => {
+                      const updated = { ...profile, isPrivate }
+                      setProfile(updated)
+                      onProfileUpdated(updated)
+                    }}
+                    onViewProfile={onOpenMyPublicProfile}
+                  />
 
                   <fieldset className="danger-zone">
                     <legend>Zona de perigo</legend>

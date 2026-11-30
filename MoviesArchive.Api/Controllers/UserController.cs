@@ -91,7 +91,8 @@ public class UserController : Controller
             Email = user.Email,
             PhotoUrl = GetPhotoUrl(user.Id, user.PhotoData != null),
             BirthDate = user.BirthDate,
-            IsAdmin = user.IsAdmin
+            IsAdmin = user.IsAdmin,
+            IsPrivate = user.IsPrivate
         });
     }
 
@@ -157,7 +158,8 @@ public class UserController : Controller
             Email = user.Email,
             PhotoUrl = GetPhotoUrl(user.Id, user.PhotoData != null),
             BirthDate = user.BirthDate,
-            IsAdmin = user.IsAdmin
+            IsAdmin = user.IsAdmin,
+            IsPrivate = user.IsPrivate
         });
     }
 

@@ -4,9 +4,11 @@ import {
   getMyNotifications,
   getUnreadNotificationCount,
   markAllNotificationsRead,
+  isFollowNotification,
   isPlanNotification,
   markNotificationRead,
 } from '../services/notifications.js'
+import { acceptFollowRequest, declineFollowRequest } from '../services/social.js'
 import { acceptInvite, declineInvite } from '../services/subscriptions.js'
 
 const POLL_MS = 60_000 // de quanto em quanto tempo o contador é atualizado
@@ -60,6 +62,9 @@ const ACTIONS = {
   PlanInviteReceived: 'convidou você para o plano',
   PlanInviteAccepted: 'aceitou seu convite e entrou no plano',
   PlanInviteDeclined: 'recusou seu convite para o plano',
+  NewFollower: 'começou a seguir você',
+  FollowRequested: 'pediu para seguir você',
+  FollowAccepted: 'aceitou seu pedido para seguir',
 }
 
 // Situação do convite recebido, quando não dá mais para responder
@@ -69,13 +74,30 @@ const INVITE_OUTCOMES = {
   Closed: 'Este convite não está mais valendo.',
 }
 
+// Situação do pedido para seguir, quando não dá mais para responder
+const FOLLOW_REQUEST_OUTCOMES = {
+  Accepted: 'Você aceitou. Agora essa pessoa segue você.',
+  Declined: 'Você recusou o pedido.',
+  Closed: 'Este pedido não está mais esperando resposta.',
+}
+
 function NotificationText({ notification }) {
-  const subject = isPlanNotification(notification) ? notification.planName || 'familiar' : notification.movieTitle
+  // Avisos de seguidores não falam de um filme nem de um plano
+  const subject = isFollowNotification(notification)
+    ? null
+    : isPlanNotification(notification)
+      ? notification.planName || 'familiar'
+      : notification.movieTitle
   return (
     <>
       <span className="notification-text">
-        <strong>{notification.actorName || 'Usuário removido'}</strong> {ACTIONS[notification.type]}{' '}
-        <cite>{subject}</cite>
+        <strong>{notification.actorName || 'Usuário removido'}</strong> {ACTIONS[notification.type]}
+        {subject && (
+          <>
+            {' '}
+            <cite>{subject}</cite>
+          </>
+        )}
       </span>
       {notification.excerpt && <span className="notification-excerpt">“{notification.excerpt}”</span>}
       <time className="notification-time" dateTime={notification.createdAt}>
@@ -85,13 +107,14 @@ function NotificationText({ notification }) {
   )
 }
 
-// Responder o convite direto no sino. Os botões ficam fora do botão do aviso (não dá para aninhar).
-function InviteActions({ notification, token, onAnswered }) {
+// Aceitar ou recusar direto no sino (convite do plano, pedido para seguir).
+// Os botões ficam fora do botão do aviso (não dá para aninhar botões).
+function AnswerActions({ status, outcomes, accept, decline, closedCodes, onAnswered }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
 
-  if (notification.inviteStatus !== 'Pending') {
-    const outcome = INVITE_OUTCOMES[notification.inviteStatus]
+  if (status !== 'Pending') {
+    const outcome = outcomes[status]
     return outcome ? <p className="notification-invite-outcome">{outcome}</p> : null
   }
 
@@ -99,12 +122,12 @@ function InviteActions({ notification, token, onAnswered }) {
     setBusy(kind)
     setError('')
     try {
-      await (kind === 'accept' ? acceptInvite : declineInvite)(notification.inviteId, token)
-      onAnswered(notification, kind === 'accept' ? 'Accepted' : 'Declined')
+      await (kind === 'accept' ? accept : decline)()
+      onAnswered(kind === 'accept' ? 'Accepted' : 'Declined')
     } catch (requestError) {
-      // Convite que venceu ou foi cancelado enquanto o painel estava aberto
-      if (requestError.code === 'invite-closed' || requestError.code === 'invite-not-found') {
-        onAnswered(notification, 'Closed')
+      // Respondido, cancelado ou vencido enquanto o painel estava aberto
+      if (closedCodes.includes(requestError.code)) {
+        onAnswered('Closed')
       } else {
         setError(requestError.message)
       }
@@ -135,6 +158,7 @@ function InviteActions({ notification, token, onAnswered }) {
 // Sino do cabeçalho: contador de não lidas e painel com os avisos.
 // onOpen(notification) leva à conversa do aviso (ou à assinatura, nos avisos de plano).
 // onInviteAnswered(status) avisa que um convite foi respondido aqui, para a assinatura se atualizar.
+// Avisos de seguidores levam ao perfil de quem fez; pedidos para seguir dá para aceitar ou recusar aqui.
 export default function NotificationBell({ token, onOpen, onInviteAnswered = () => {} }) {
   const panelId = useId()
   const rootRef = useRef(null)
@@ -221,17 +245,18 @@ export default function NotificationBell({ token, onOpen, onInviteAnswered = () 
     onOpen(notification)
   }
 
-  function inviteAnswered(notification, status) {
+  // field: inviteStatus (convite) ou followRequestStatus (pedido para seguir)
+  function answered(notification, field, status) {
     if (!notification.isRead) setUnread((count) => Math.max(0, count - 1))
     setState((previous) => ({
       ...previous,
       items: previous.items.map((item) =>
-        item.id === notification.id ? { ...item, inviteStatus: status, isRead: true } : item,
+        item.id === notification.id ? { ...item, [field]: status, isRead: true } : item,
       ),
     }))
-    // A API já marca o aviso como lido ao responder; esta chamada cobre o convite encerrado
+    // A API já marca o aviso como lido ao aceitar; esta chamada cobre os demais casos
     if (!notification.isRead) markNotificationRead(notification.id, token).catch(() => {})
-    if (status !== 'Closed') onInviteAnswered(status)
+    if (field === 'inviteStatus' && status !== 'Closed') onInviteAnswered(status)
   }
 
   const label = unread > 0 ? `Notificações, ${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Notificações'
@@ -284,8 +309,8 @@ export default function NotificationBell({ token, onOpen, onInviteAnswered = () 
 
           {state.status === 'ready' && state.items.length === 0 && (
             <p className="notification-empty">
-              Nada por aqui ainda. Curtidas e respostas no que você escreveu e convites para planos familiares
-              aparecem aqui.
+              Nada por aqui ainda. Curtidas e respostas no que você escreveu, novos seguidores e convites para
+              planos familiares aparecem aqui.
             </p>
           )}
 
@@ -305,7 +330,24 @@ export default function NotificationBell({ token, onOpen, onInviteAnswered = () 
                     {!notification.isRead && <span className="visually-hidden"> (não lida)</span>}
                   </button>
                   {notification.type === 'PlanInviteReceived' && (
-                    <InviteActions notification={notification} token={token} onAnswered={inviteAnswered} />
+                    <AnswerActions
+                      status={notification.inviteStatus}
+                      outcomes={INVITE_OUTCOMES}
+                      closedCodes={['invite-closed', 'invite-not-found']}
+                      accept={() => acceptInvite(notification.inviteId, token)}
+                      decline={() => declineInvite(notification.inviteId, token)}
+                      onAnswered={(status) => answered(notification, 'inviteStatus', status)}
+                    />
+                  )}
+                  {notification.type === 'FollowRequested' && (
+                    <AnswerActions
+                      status={notification.followRequestStatus}
+                      outcomes={FOLLOW_REQUEST_OUTCOMES}
+                      closedCodes={['request-not-found']}
+                      accept={() => acceptFollowRequest(notification.actorId, token)}
+                      decline={() => declineFollowRequest(notification.actorId, token)}
+                      onAnswered={(status) => answered(notification, 'followRequestStatus', status)}
+                    />
                   )}
                 </li>
               ))}

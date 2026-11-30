@@ -33,6 +33,13 @@ public class User : Entity
     // O primeiro é marcado direto no banco; depois, um administrador promove os outros pelo painel.
     public bool IsAdmin { get; set; }
 
+    // Perfil privado: só seguidores aprovados veem avaliações, listas e seguidores.
+    // Quem quer seguir manda um pedido, que a pessoa aceita ou recusa.
+    public bool IsPrivate { get; set; }
+
+    // Conta excluída com anonimização: some da comunidade
+    public bool IsRemoved => Name == ReservedUserNames.Removed;
+
     public const int AdultAge = 18;
 
     // Idade em anos completos na data informada; nula sem data de nascimento

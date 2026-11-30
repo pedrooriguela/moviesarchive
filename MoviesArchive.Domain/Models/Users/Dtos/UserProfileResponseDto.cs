@@ -9,4 +9,7 @@ public class UserProfileResponseDto
 
     // Mostra a entrada "Administração" no perfil
     public bool IsAdmin { get; set; }
+
+    // Perfil privado (configurado na tela "Meu perfil")
+    public bool IsPrivate { get; set; }
 }

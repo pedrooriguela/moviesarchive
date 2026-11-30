@@ -60,6 +60,15 @@ public class NotificationService : INotificationService
                 select new InviteInfo(invite.Id, invite.Status, invite.ExpiresAt, subscription.EndedAt != null, plan.Name))
             .ToDictionaryAsync(invite => invite.Id);
         var now = DateTimeOffset.UtcNow;
+        // Pedidos para seguir desta página: ainda pendentes ou já aceitos (sumiu = recusado ou desfeito)
+        var requesterIds = items
+            .Where(item => item.Type == NotificationType.FollowRequested)
+            .Select(item => item.ActorId)
+            .Distinct()
+            .ToList();
+        var requests = await _dbContext.UserFollows.AsNoTracking()
+            .Where(follow => follow.FollowingId == userId && requesterIds.Contains(follow.FollowerId))
+            .ToDictionaryAsync(follow => follow.FollowerId, follow => follow.IsAccepted);
 
         return new NotificationPageDto
         {
@@ -87,6 +96,9 @@ public class NotificationService : INotificationService
                     InviteId = item.FamilyInviteId,
                     PlanName = invite?.PlanName,
                     InviteStatus = item.FamilyInviteId == null ? null : InviteStatusOf(invite, now),
+                    FollowRequestStatus = item.Type != NotificationType.FollowRequested
+                        ? null
+                        : requests.TryGetValue(item.ActorId, out var accepted) ? (accepted ? "Accepted" : "Pending") : "Closed",
                     CreatedAt = item.CreatedAt,
                     IsRead = item.ReadAt != null,
                 };

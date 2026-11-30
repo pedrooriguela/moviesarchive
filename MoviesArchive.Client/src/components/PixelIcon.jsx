@@ -18,6 +18,17 @@ const DRAWINGS = {
     [4, 10, 1, 1, INK],
     [11, 10, 1, 1, INK],
   ],
+  // Duas pessoas: a comunidade
+  community: [
+    [3, 2, 4, 4, INK],
+    [4, 3, 2, 2, AMBER],
+    [1, 7, 8, 7, INK],
+    [2, 8, 6, 6, NAVY],
+    [9, 4, 4, 4, INK],
+    [10, 5, 2, 2, WHITE],
+    [8, 9, 7, 6, INK],
+    [9, 10, 5, 5, GRAY],
+  ],
   // Relógio: o histórico
   history: [
     [5, 1, 6, 1, INK],

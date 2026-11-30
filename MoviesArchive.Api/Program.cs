@@ -67,6 +67,8 @@ builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
 builder.Services.AddScoped<IMovieAdminService, MovieAdminService>();
 builder.Services.AddScoped<IPlatformStatsRepository, PlatformStatsRepository>();
 builder.Services.AddScoped<IPlatformStatsService, PlatformStatsService>();
+builder.Services.AddScoped<ISocialRepository, SocialRepository>();
+builder.Services.AddScoped<ISocialService, SocialService>();
 builder.Services.AddScoped<IAuthorizationHandler, AdminRequirementHandler>();
 builder.Services.AddCors(options =>
 {

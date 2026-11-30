@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Avatar from './Avatar.jsx'
 import LikeButton from './LikeButton.jsx'
 import ReviewThread from './ReviewThread.jsx'
+import UserLink from './UserLink.jsx'
 import { PixelStarRow } from './PixelStar.jsx'
 import { setReviewLike } from '../services/reviews.js'
 import { RATING_STEPS, formatRating } from '../services/reviews.js'
@@ -62,7 +63,7 @@ function ReviewItem({ review, isMine, token, userId, focus }) {
       <Avatar name={review.userName} photoUrl={review.userPhotoUrl} />
       <div className="review-body">
         <p className="review-meta">
-          <span className="review-author">{review.userName}</span>
+          <UserLink userId={review.userId} name={review.userName} className="review-author" />
           {isMine && <span className="badge">Você</span>}
           <span className="review-stars" role="img" aria-label={`Nota ${formatRating(review.rating)} de 5`}>
             <PixelStarRow value={review.rating} />
