@@ -107,9 +107,10 @@ export default function PeopleList({ load, renderActions, emptyText, label, onCo
           const notes = relationNotes(person)
           return (
             <li key={person.id} className="person">
-              <Avatar name={person.name} photoUrl={person.photoUrl} size={40} />
+              <Avatar name={person.displayName || person.name} photoUrl={person.photoUrl} fallbackColor={person.avatarBackgroundColor} size={40} />
               <span className="person-info">
-                <UserLink userId={person.id} name={person.name} className="person-name" />
+                <UserLink userId={person.id} name={person.displayName || person.name} className="person-name" />
+                {person.displayName && <small>@{person.name}</small>}
                 <span className="person-notes">
                   {person.isPrivate && <span className="badge badge-private">Perfil privado</span>}
                   {notes.map((note) => (

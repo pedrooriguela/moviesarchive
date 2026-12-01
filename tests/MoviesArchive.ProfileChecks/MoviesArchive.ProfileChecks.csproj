@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MoviesArchive.Domain/MoviesArchive.Domain.csproj" />
+    <ProjectReference Include="../../MoviesArchive.Infra/MoviesArchive.Infra.csproj" />
+    <ProjectReference Include="../../MoviesArchive.Api/MoviesArchive.Api.csproj" />
+  </ItemGroup>
+</Project>

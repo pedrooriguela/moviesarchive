@@ -22,7 +22,7 @@ a:focus-visible {
   /* Acima do conteúdo da página, para o painel de notificações ficar por cima */
   z-index: 20;
   isolation: isolate;
-  width: min(100%, 960px);
+  width: min(100%, 1040px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -340,6 +340,14 @@ form {
   font-size: 0.85rem;
 }
 
+.signup-from-login { margin-top: 10px; }
+.signup-from-forgot { margin-top: 10px; }
+.support-link { align-self: center; margin-top: 8px; color: var(--text-soft); font-size: .8rem; }
+.support-link:hover { color: var(--link); }
+.support-card { max-width: 540px; }
+.support-card textarea { width: 100%; resize: vertical; }
+.support-counter { color: var(--text-soft); text-align: right; font-size: .8rem; }
+
 .user-info {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -481,7 +489,7 @@ form {
 }
 
 .lists-layout {
-  width: min(100%, 960px);
+  width: min(100%, 1040px);
 }
 
 .lists-status {
@@ -793,6 +801,16 @@ form {
 .home-window {
   width: min(100%, 960px);
 }
+
+.search-window {
+  width: min(100%, 1040px);
+}
+
+.resource-window {
+  width: min(100%, 1040px);
+}
+
+.community-window { width: min(100%, 1040px); margin-inline: auto; }
 
 .window-title {
   padding: 3px 10px;
@@ -1718,6 +1736,52 @@ form {
   }
 }
 
+/* Controles e superfícies herdados também acompanham os tokens do tema ativo. */
+:root input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']),
+:root textarea,
+:root select {
+  background-color: var(--paper);
+  color: var(--text-h);
+}
+
+:root input::placeholder,
+:root textarea::placeholder {
+  color: var(--text-soft);
+  opacity: 1;
+}
+
+:root .alert {
+  background: var(--paper);
+}
+
+:root .lists-nav {
+  background: var(--border);
+}
+
+:root .lists-nav-item {
+  background: var(--film);
+  color: var(--paper);
+}
+
+:root:not([data-theme='classic']) .lists-nav-item:hover {
+  background: var(--panel-light);
+  color: var(--text);
+}
+
+:root .lists-nav-item.active {
+  background: var(--film);
+}
+
+:root .lists-nav-title {
+  background: var(--paper);
+  color: var(--text-h);
+}
+
+:root:not([data-theme='classic']) .social-avatar {
+  background: var(--panel-light);
+  color: var(--text-h);
+}
+
 /* ===== Excluir conta ===== */
 .danger-zone {
   min-width: 0;
@@ -2230,7 +2294,7 @@ form {
   place-items: center;
   color: #ffffff;
   font-family: var(--font-display);
-  font-size: 1.7rem;
+  font-size: max(1.9rem, calc(var(--avatar-size, 40px) * 0.55));
   line-height: 1;
 }
 

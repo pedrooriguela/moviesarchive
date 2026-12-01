@@ -13,11 +13,16 @@ public class EmailService : IEmailService
     private readonly SmtpSettings _settings;
     public EmailService(IConfiguration configuration) 
     {
-        _settings = configuration.GetSection("SmtpSettings").Get<SmtpSettings>()!;
+        _settings = configuration.GetSection("SmtpSettings").Get<SmtpSettings>() ?? new SmtpSettings();
     }
     
     public async Task SendAsync(string toEmail, string subject, string body)
     {
+        if (string.IsNullOrWhiteSpace(_settings.Host) || _settings.Port <= 0 ||
+            string.IsNullOrWhiteSpace(_settings.Username) || string.IsNullOrWhiteSpace(_settings.Password) ||
+            string.IsNullOrWhiteSpace(_settings.FromEmail) || string.IsNullOrWhiteSpace(_settings.FromName))
+            throw new InvalidOperationException("O envio de e-mails não está configurado no servidor. Entre em contato com o suporte.");
+
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(_settings.FromName, _settings.FromEmail));
         message.To.Add(MailboxAddress.Parse(toEmail));

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import TextField from '../components/TextField.jsx'
 import { signIn } from '../services/api.js'
 
-export default function LoginPage({ onLoggedIn, onGoToSignUp, onGoToForgotPassword, notice }) {
+export default function LoginPage({ onLoggedIn, onGoToSignUp, onGoToForgotPassword, onGoToSupport, notice }) {
   const [form, setForm] = useState({ name: '', password: '' })
   const [fieldErrors, setFieldErrors] = useState({})
   const [error, setError] = useState('')
@@ -19,7 +19,7 @@ export default function LoginPage({ onLoggedIn, onGoToSignUp, onGoToForgotPasswo
     setError('')
 
     const errs = {}
-    if (!form.name.trim()) errs.name = 'Preencha o campo de nome de usuário'
+    if (!form.name.trim()) errs.name = 'Preencha o campo de e-mail ou nome de usuário'
     if (!form.password) errs.password = 'Preencha o campo de senha'
     setFieldErrors(errs)
     if (Object.keys(errs).length) return
@@ -40,14 +40,14 @@ export default function LoginPage({ onLoggedIn, onGoToSignUp, onGoToForgotPasswo
 
   return (
     <>
-      <p className="dialog-lead">Entre com seu nome de usuário e sua senha.</p>
+      <p className="dialog-lead">Entre com seu e-mail ou nome de usuário e sua senha.</p>
 
       {notice && <div className="alert alert-success">{notice}</div>}
       {error && <div className="alert alert-error">{error}</div>}
 
       <form onSubmit={handleSubmit} noValidate>
         <TextField
-          label="Nome de usuário"
+          label="E-mail ou nome de usuário"
           name="name"
           autoComplete="username"
           value={form.name}
@@ -72,12 +72,12 @@ export default function LoginPage({ onLoggedIn, onGoToSignUp, onGoToForgotPasswo
         </button>
       </form>
 
-      <p className="switch">
-        Ainda não tem conta?{' '}
-        <button type="button" className="link" onClick={onGoToSignUp}>
-          Criar conta
-        </button>
-      </p>
+      <button type="button" className="btn-secondary dialog-submit signup-from-login" onClick={onGoToSignUp}>
+        Criar conta
+      </button>
+      <button type="button" className="link support-link" onClick={onGoToSupport}>
+        Precisa de ajuda? Fale com o suporte
+      </button>
     </>
   )
 }

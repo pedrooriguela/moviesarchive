@@ -1,5 +1,6 @@
 using MoviesArchive.Domain.Models.Social;
 using MoviesArchive.Domain.Models.Users;
+using MoviesArchive.Domain.Models.Social.Dtos;
 
 namespace MoviesArchive.Domain.Interfaces;
 
@@ -15,7 +16,8 @@ public interface ISocialRepository
 
     // ---- seguir
     Task<UserFollow?> GetFollowAsync(Guid followerId, Guid followingId);
-    Task AddFollowAsync(UserFollow follow);
+    // Relê a privacidade sob bloqueio do perfil; false indica que a relação já existia.
+    Task<bool> AddFollowAsync(UserFollow follow);
     Task<bool> RemoveFollowAsync(Guid followerId, Guid followingId);
     Task<bool> AcceptFollowAsync(Guid followerId, Guid followingId);
 
@@ -45,8 +47,11 @@ public interface ISocialRepository
 
     // ---- conteúdo do perfil
     Task<int> CountReviewsAsync(Guid userId);
-    Task<int> CountPublicListsAsync(Guid userId);
+    Task<int> CountPublicListsAsync(Guid userId, bool includeLists = true, bool includeWatchlist = true);
+    Task<int?> CountWatchlistItemsAsync(Guid userId, bool isOwner);
     Task<(List<ProfileReviewRow> Items, int TotalCount)> GetReviewsAsync(Guid userId, int page, int pageSize);
+    Task<(List<ProfileActivityDto> Items, int TotalCount)> GetActivityAsync(
+        Guid userId, bool isOwner, bool includeReviews, bool includeLists, bool includeWatchlist, int page, int pageSize);
 }
 
 public record ProfileReviewRow(

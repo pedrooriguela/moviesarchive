@@ -39,7 +39,7 @@ public class MovieListService : IMovieListService
     {
         var list = await _movieListRepository.GetVisibleByIdAsync(listId, requesterId);
 
-        // Lista pública de perfil privado (ou de quem tem bloqueio com quem pede) também é tratada como inexistente
+        // A consulta combina a privacidade da lista e da seção; bloqueios também valem em URLs diretas.
         if (list == null || !await _socialService.CanViewContentAsync(list.UserId, requesterId))
             throw new ListNotFoundException();
 
@@ -52,7 +52,7 @@ public class MovieListService : IMovieListService
         if (ownerId == requesterId)
             await _movieListRepository.GetOrCreateWatchlistAsync(ownerId);
 
-        // Perfil privado (sem ser seguidor aprovado) ou bloqueio: nenhuma lista aparece
+        // Usuário inexistente ou bloqueio: nenhuma lista aparece. O repositório aplica cada seção.
         if (!await _socialService.CanViewContentAsync(ownerId, requesterId))
             return [];
 
@@ -182,7 +182,9 @@ public class MovieListService : IMovieListService
                 MovieId = item.MovieId,
                 MovieTitle = item.Movie?.Title ?? string.Empty,
                 Position = item.Position,
-                AddedAt = item.AddedAt
+                AddedAt = item.AddedAt,
+                PosterUrl = item.Movie?.PosterUrl,
+                ReleaseDate = item.Movie?.ReleaseDate
             })
             .ToList()
     };

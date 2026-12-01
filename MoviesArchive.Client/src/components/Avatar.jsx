@@ -1,4 +1,4 @@
-import { getPhotoSrc } from '../services/api.js'
+import useProfileMedia from '../hooks/useProfileMedia.js'
 
 const COLORS = ['#000080', '#800000', '#006400', '#5a3d00', '#3a3a3a', '#4b0082']
 
@@ -9,12 +9,13 @@ function colorFor(name) {
 }
 
 // Foto do usuário ou a inicial do nome sobre uma cor fixa por nome
-export default function Avatar({ name = '', photoUrl, size = 40 }) {
-  const style = { width: size, height: size }
-  if (photoUrl) return <img className="avatar" src={getPhotoSrc(photoUrl)} alt="" style={style} />
+export default function Avatar({ name = '', photoUrl, size = 40, fallbackColor }) {
+  const photoSrc = useProfileMedia(photoUrl)
+  const style = { width: size, height: size, '--avatar-size': `${size}px` }
+  if (photoSrc) return <img className="avatar" src={photoSrc} alt="" style={style} />
 
   return (
-    <span className="avatar avatar-initial" style={{ ...style, background: colorFor(name) }} aria-hidden="true">
+    <span className="avatar avatar-initial" style={{ ...style, background: /^#[0-9A-Fa-f]{6}$/.test(fallbackColor || '') ? fallbackColor : colorFor(name) }} aria-hidden="true">
       {name.trim().charAt(0).toUpperCase() || '?'}
     </span>
   )

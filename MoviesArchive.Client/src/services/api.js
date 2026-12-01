@@ -60,7 +60,7 @@ async function parseError(response) {
   return new ApiError(`Erro inesperado (HTTP ${response.status}).`, { status: response.status })
 }
 
-async function request(path, options = {}) {
+async function request(path, options = {}, asBlob = false) {
   let response
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -75,6 +75,7 @@ async function request(path, options = {}) {
 
   if (!response.ok) throw await parseError(response)
 
+  if (asBlob) return response.blob()
   const text = await response.text()
   return text ? JSON.parse(text) : null
 }
@@ -168,6 +169,14 @@ export function requestPasswordReset(email) {
   })
 }
 
+export function sendSupportMessage({ name, email, description }) {
+  return request('/api/support/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, description }),
+  })
+}
+
 /** Troca a senha usando o token que veio no link do e-mail. */
 export function resetPassword(token, newPassword) {
   return request('/api/users/reset-password', {
@@ -182,27 +191,74 @@ function withAuth(options, token) {
 }
 
 /** Chamada a endpoint protegido ([Authorize]); renova o JWT sozinho quando ele vence */
-export async function authFetch(path, token, options = {}) {
+async function authenticatedRequest(path, token, options = {}, asBlob = false) {
   // O token mais novo pode ter sido salvo por outra chamada (ou aba) depois que a tela o recebeu
   let current = loadToken() || token
   if (isTokenExpiring(current)) current = await renewOrExpire(current)
 
   try {
-    return await request(path, withAuth(options, current))
+    return await request(path, withAuth(options, current), asBlob)
   } catch (error) {
     if (error.status !== 401) throw error
     // JWT recusado (venceu no caminho, ou a API reiniciou com outra chave): renova e tenta uma vez
     const fresh = await renewOrExpire(current)
-    return request(path, withAuth(options, fresh))
+    return request(path, withAuth(options, fresh), asBlob)
   }
+}
+
+export function authFetch(path, token, options = {}) {
+  return authenticatedRequest(path, token, options)
+}
+
+export function authBlobFetch(path, token) {
+  return authenticatedRequest(path, token, {}, true)
+}
+
+const profileMediaListeners = new Set()
+export function onProfileMediaChange(listener) {
+  profileMediaListeners.add(listener)
+  return () => profileMediaListeners.delete(listener)
+}
+function profileMediaChanged() {
+  for (const listener of profileMediaListeners) listener()
 }
 
 export function getMyProfile(token) {
   return authFetch('/api/users/me', token)
 }
 
+export function setProfilePrivacy(token, isPrivate) {
+  return authFetch('/api/users/me/privacy', token, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isPrivate }),
+  })
+}
+
+export function getMyPreferences(token) {
+  return authFetch('/api/users/me/preferences', token)
+}
+
+export function saveMyPreferences(token, preferences) {
+  return authFetch('/api/users/me/preferences', token, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(preferences),
+  })
+}
+
 export function getPhotoSrc(photoUrl) {
-  return photoUrl ? `${API_URL}${photoUrl}` : null
+  return photoUrl ? /^(blob:|data:|https?:)/.test(photoUrl) ? photoUrl : `${API_URL}${photoUrl}` : null
+}
+
+export function saveMyAppearance(token, appearance) {
+  return authFetch('/api/users/me/preferences/appearance', token, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(appearance),
+  })
+}
+
+export function getCoverSrc(coverUrl) {
+  return getPhotoSrc(coverUrl)
 }
 
 // birthDate é opcional: a API só aceita se a conta ainda não tiver data de nascimento
@@ -214,17 +270,35 @@ export function updateMyProfile(token, { name, birthDate }) {
   })
 }
 
-export function uploadMyProfilePhoto(token, photo) {
+export async function uploadMyProfilePhoto(token, photo) {
   const formData = new FormData()
   formData.append('photo', photo)
-  return authFetch('/api/users/me/photo', token, {
+  const result = await authFetch('/api/users/me/photo', token, {
     method: 'PUT',
     body: formData,
   })
+  profileMediaChanged()
+  return result
 }
 
-export function removeMyProfilePhoto(token) {
-  return authFetch('/api/users/me/photo', token, { method: 'DELETE' })
+export async function removeMyProfilePhoto(token) {
+  const result = await authFetch('/api/users/me/photo', token, { method: 'DELETE' })
+  profileMediaChanged()
+  return result
+}
+
+export async function uploadMyProfileCover(token, cover) {
+  const formData = new FormData()
+  formData.append('cover', cover)
+  const result = await authFetch('/api/users/me/cover', token, { method: 'PUT', body: formData })
+  profileMediaChanged()
+  return result
+}
+
+export async function removeMyProfileCover(token) {
+  const result = await authFetch('/api/users/me/cover', token, { method: 'DELETE' })
+  profileMediaChanged()
+  return result
 }
 
 /** DELETE /api/users/me — destination: 'anonymize' (mantém o conteúdo anônimo) ou 'delete' (apaga tudo) */

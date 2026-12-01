@@ -1,60 +1,152 @@
 # Social: perfis, seguidores, privacidade e bloqueio
 
-Cobre as histórias de Social (ver o perfil de outras pessoas, seguir e deixar de seguir, bloquear) e a de
-Conta sobre visibilidade do perfil e das listas.
+## Visibilidade de cada seção
 
-## Regras
+Todas as rotas de perfil, conteúdo e mídia exigem autenticação. **Público** significa todos os usuários logados.
 
-| Situação | O que acontece |
+| Nível | Dono | Seguidor aprovado | Outro usuário logado |
+|---|---|---|---|
+| Público (`public`) | Conteúdo | Conteúdo | Conteúdo |
+| Privado (`private`) | Conteúdo | Conteúdo | Aba com **Conteúdo Privado** |
+| Particular (`particular`) | Conteúdo | Estado vazio normal | Estado vazio normal |
+
+Em uma seção Particular, terceiros recebem a mesma apresentação de uma seção sem conteúdo, por exemplo
+“Nenhuma lista pública disponível”. Não recebem os dados nem os contadores escondidos. As abas permanecem
+presentes. Campos do cabeçalho sem permissão, como aniversário, são simplesmente omitidos.
+
+| Seção ou campo | Padrão |
 |---|---|
-| Perfil **público** | Qualquer pessoa vê avaliações, listas públicas, seguidores e quem a pessoa segue. Seguir é imediato. |
-| Perfil **privado** | Nome, foto e contadores aparecem para todos; o resto só para seguidores aprovados. Seguir vira um **pedido**, que a pessoa aceita ou recusa (pelo sino, pela Comunidade ou pelo perfil de quem pediu). |
-| Privado → público | Os pedidos pendentes são aceitos e quem pediu é avisado. |
-| Lista privada | Continua só do dono, mesmo com perfil público. Lista pública de perfil privado só aparece para seguidores aprovados. |
-| Avaliações na página do filme | Aparecem para todos, mesmo com perfil privado: fazem parte da conversa sobre o filme. |
-| **Bloqueio** (vale nos dois sentidos) | Os dois deixam de se seguir (pedidos também somem), não se encontram na busca, não veem as avaliações um do outro na página do filme, e as respostas de um aparecem para o outro como "resposta oculta". Não dá para curtir, responder nem convidar para o plano familiar. Os avisos entre os dois são apagados. |
-| Para quem foi bloqueado | O perfil de quem bloqueou responde como inexistente (404), igual a uma conta que não existe. |
-| Conta anonimizada ("Usuário removido") | Some da comunidade: não aparece na busca nem nas listas de seguidores, e o perfil não abre. |
-| Remover seguidor | O dono tira alguém dos próprios seguidores (útil em perfil privado). |
+| Foto, capa e biografia | Público |
+| Gêneros favoritos | Privado |
+| Avaliações | Privado |
+| Listas | Privado |
+| Watchlist | Particular |
+| Aniversário (somente dia e mês) | Particular |
+| Seguidores, Seguindo e Membro desde | Privado; um único controle governa os três |
+| Atividade do perfil | Privado |
 
-Avisos no sino: **começou a seguir você** (perfil público), **pediu para seguir você** (privado, com Aceitar e
-Recusar no próprio aviso) e **aceitou seu pedido para seguir**. Recusar um pedido não avisa quem pediu.
+Nome de usuário e nome de exibição identificam a pessoa. E-mail e data de nascimento completa pertencem
+somente aos dados da própria conta. O dono pode editar foto, capa, dados, aparência e privacidade no
+`ProfileWorkspace` e sempre conserva acesso ao próprio conteúdo.
 
-## Banco
+## Perfil geral e solicitações
 
-Script `database/2026-11-30_social.sql` (rodar depois de `2026-11-17_notificacoes_plano.sql`; pode rodar mais de uma vez):
+O perfil geral controla **como alguém passa a seguir a pessoa**. O acesso ao conteúdo usa cada seção.
+Por exemplo, uma biografia Pública continua visível mesmo quando o perfil geral é Privado.
 
-- `Users."IsPrivate"` (padrão falso)
-- `UserFollowers."IsAccepted"`: falso enquanto o pedido espera resposta; quem já seguia continua seguindo
-- tabela `UserBlocks` (`BlockerId`, `BlockedId`, `CreatedAt`)
-- `Notifications`: tipos `NewFollower`, `FollowRequested`, `FollowAccepted`, sem filme, avaliação nem convite
+- Qualquer seção Privada classifica o perfil geral como **Privado**, exigindo pedido para novos seguidores.
+- Sem seções Privadas, o perfil é **Público** e seguir é imediato. Se tudo estiver Particular, continua Público.
+- Alterar uma seção pode mudar essa classificação automaticamente, preservando as outras escolhas.
+- Trocar o perfil geral manualmente aplica o padrão do modo escolhido às seções que não estão Particulares.
+  No modo Público, elas ficam Públicas; no modo Privado, seguem a tabela de padrões acima.
+- Seções Particulares permanecem Particulares em qualquer troca do perfil geral.
+- Ao ficar Público, pedidos pendentes são aceitos e os solicitantes são avisados. Seguidores já aprovados
+  continuam aprovados quando o perfil fica Privado.
 
-## API (`SocialController`)
+A criação de um vínculo, a edição de privacidade e o processamento automático de pedidos usam o mesmo
+bloqueio de linha do usuário. A criação relê a classificação antes de decidir se é pedido ou aprovação;
+o processamento automático a relê antes de aprovar os pendentes. Se o perfil já estiver Privado novamente,
+o processamento preserva os pedidos para aprovação manual. A troca de preferências e o processamento
+posterior são operações separadas; as notificações são criadas depois da gravação das ações.
 
-| Rota | O quê |
+## Listas, contadores e atividade
+
+Uma lista ou watchlist só aparece para terceiros se **a própria lista estiver marcada como pública**
+e a seção permitir o acesso. A seção não publica uma lista individual privada. O dono vê todas em
+suas próprias telas, independentemente desses controles.
+
+Contadores de avaliações, listas e conexões continuam visíveis quando a seção é Pública ou Privada;
+são omitidos para terceiros quando é Particular. O contador **Listas públicas** inclui a watchlist
+marcada como pública, respeitando também sua seção. A quantidade de filmes na watchlist tem campo próprio.
+
+A restrição de idade esconde o conteúdo das avaliações de filmes acima da idade do visitante, conservando
+a quantidade total de avaliações. Filmes removidos do catálogo continuam excluídos da contagem.
+
+**Atividade** mostra avaliações e criação de listas, sem histórico de visualizações. O acesso à atividade
+não reabre uma avaliação, seção ou lista individual que o visitante não possa consultar. A aparência
+`showListCovers` e `showWatchlistPreview` não altera autorização de acesso.
+
+As avaliações na página do filme conservam a lógica da comunidade da `main`: a privacidade de uma seção
+controla sua exibição no perfil. Bloqueios e classificação indicativa também valem na conversa do filme.
+
+## Comunidade e bloqueios
+
+A Comunidade tem abas separadas: **Encontrar pessoas**, **Seguindo**, **Seguidores**, **Pedidos** e
+**Bloqueados**. A busca só consulta depois de digitar um nome. Pessoas bloqueadas aparecem apenas na aba
+de bloqueados, fora da busca e das demais relações.
+
+| Situação | Resultado |
+|---|---|
+| Seguir perfil Público | Relação imediata e aviso de novo seguidor |
+| Seguir perfil Privado | Pedido; pode ser aceito ou recusado pelo sino, comunidade ou perfil |
+| Recusar pedido | Remove o pedido sem avisar quem pediu |
+| Remover seguidor | Desfaz a aprovação; a pessoa precisa seguir ou pedir novamente |
+| Bloquear | Desfaz relações e pedidos nos dois sentidos e apaga os avisos entre as pessoas |
+| Quem foi bloqueado tenta abrir o perfil | 404, como um perfil inexistente |
+| Quem bloqueou abre o perfil | Vê a identidade e a opção de desbloquear, sem conteúdo do perfil |
+| Conta anonimizada | Some da comunidade e seu perfil não abre |
+
+O bloqueio também impede avaliações, curtidas, respostas e convites familiares entre as pessoas, conforme
+a implementação social da `main`. Desbloquear não restaura relações de seguir.
+
+Ao visitar um perfil, **Voltar** retorna à origem: comunidade, ficha de filme ou perfil anterior.
+
+## Banco e conversão de preferências antigas
+
+Aplicar `database/2026-12-01_privacidade_por_secao.sql` depois dos scripts de personalização de 30/11.
+Os scripts de atualização do banco executam os arquivos na ordem. A API nova depende dessa migração.
+
+- Controle antigo de visibilidade **desativado** vira **Particular**.
+- Controle antigo **ativado** recebe o novo padrão da seção.
+- Campos sem configuração antiga recebem os padrões acima.
+- A classificação geral é recalculada a partir das seções, preservando seguidores aprovados e os dados da conta.
+- A migração não substitui escolhas já convertidas ao ser executada novamente.
+
+`UserFollowers` continua sendo a tabela da implementação social da `main`, mapeada pelo modelo `UserFollow`.
+Não existe uma segunda implementação de seguidores para o perfil personalizado.
+
+## API
+
+| Rota | Resultado |
 |---|---|
 | `GET api/users/search?q=` | Busca por nome de usuário |
-| `GET api/users/{id}/profile` | Perfil com contadores e a relação com quem vê |
-| `GET api/users/{id}/reviews` | Avaliações (403 `private-profile` sem acesso) |
-| `GET api/users/{id}/followers`, `/following` | Seguidores e seguindo |
-| `PUT` / `DELETE api/users/{id}/follow` | Seguir (ou pedir) / deixar de seguir (ou cancelar o pedido) |
+| `GET api/users/{id}/profile` | Cabeçalho, contadores permitidos, relação com o visitante e `sectionAccess` |
+| `GET api/users/{id}/reviews` | Avaliações permitidas, paginadas |
+| `GET api/users/{id}/lists` | Listas autorizadas; inclui watchlist quando permitida |
+| `GET api/users/{id}/activity` | Atividade permitida, paginada |
+| `GET api/users/{id}/followers`, `/following` | Conexões autorizadas, paginadas |
+| `GET api/users/{id}/photo`, `/cover` | Mídia autenticada, com a permissão do campo e bloqueios |
+| `PUT` / `DELETE api/users/{id}/follow` | Seguir/pedir ou deixar de seguir/cancelar |
 | `DELETE api/users/me/followers/{id}` | Remover seguidor |
-| `GET api/users/me/follow-requests` | Pedidos esperando resposta |
+| `GET api/users/me/follow-requests` | Pedidos pendentes |
 | `POST api/users/me/follow-requests/{id}/accept`, `/decline` | Responder pedido |
 | `PUT` / `DELETE api/users/{id}/block`, `GET api/users/me/blocked` | Bloqueio |
-| `PUT api/users/me/privacy` `{ isPrivate }` | Privacidade do perfil |
+| `PUT api/users/me/privacy` `{ isPrivate }` | Aplicar o padrão de privacidade geral |
+| `GET` / `PUT api/users/me/preferences` | Ler ou salvar as preferências completas do dono |
 
-`GET api/users/{id}/lists` (já existia) passou a respeitar privacidade e bloqueio.
-Erros de regra: 404, 403 ou 409 com `{ code, message }`.
+As preferências usam strings `public`, `private` e `particular`. O `PUT preferences` usa
+`applyPrivacyPreset: true` para uma troca manual do modo geral; sem essa marca, preserva as escolhas
+individuais e recalcula somente a classificação geral. A resposta devolve o estado efetivamente salvo.
+
+`sectionAccess` contém as chaves `reviews`, `lists`, `watchlist`, `connections` e `activity`, com valores
+`visible`, `private` ou `empty`. A interface usa esses estados para conteúdo, aviso privado ou estado vazio.
+Contadores omitidos vêm como `null` e nunca devem ser transformados em um contador visível de zero.
+
+Conteúdo Privado sem aprovação responde 403 com `{ code: "private-section", message: "Conteúdo Privado" }`.
+Conteúdo Particular responde como vazio para terceiros. Listas individuais sem autorização continuam
+respondendo como inexistentes, inclusive em URLs diretas. Outros erros sociais usam 404, 403 ou 409 com
+`{ code, message }`.
 
 ## Onde está no código
 
-| O quê | Onde |
+| Responsabilidade | Arquivos |
 |---|---|
-| Regras | `MoviesArchive.Infra/Services/SocialService.cs` |
-| Consultas | `MoviesArchive.Infra/Repositories/SocialRepository.cs` |
-| Bloqueio em avaliações, respostas e curtidas | `ReviewService`, `ReviewRepository.GetByMovieAsync`, `ReviewInteractionService` |
-| Bloqueio em convites do plano | `SubscriptionService.InviteAsync` |
-| Privacidade nas listas | `MovieListService.GetByIdAsync` / `GetByUserIdAsync` |
-| Telas | `pages/CommunityPage.jsx` (Comunidade, atalho em Meu perfil), `pages/UserProfilePage.jsx`, `components/social/*` |
-| Nome do autor que abre o perfil | `components/UserLink.jsx` (usa o `OpenUserContext` fornecido pelo `App.jsx`) |
+| Níveis e padrões | `Domain/Models/Users/ProfileVisibility.cs`, `ProfilePrivacyPolicy.cs` |
+| Regras sociais e leitura do perfil | `Infra/Services/SocialService.cs` |
+| Consultas sociais | `Infra/Repositories/SocialRepository.cs` |
+| Preferências do dono | `ProfilePreferencesController`, `ProfilePreferencesRepository` |
+| Privacidade individual das listas | `MovieListRepository.VisibleTo`, `MovieListService` |
+| Bloqueio na conversa dos filmes | `ReviewService`, `ReviewRepository`, `ReviewInteractionService` |
+| Bloqueio em convites | `SubscriptionService.InviteAsync` |
+| Interface de perfil e configurações | `Client/src/pages/ProfileWorkspace.jsx` |
+| Comunidade | `Client/src/pages/CommunityPage.jsx`, `components/social/*` |

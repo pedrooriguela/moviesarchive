@@ -3,12 +3,14 @@ import TextField from '../components/TextField.jsx'
 import { signIn, signUp } from '../services/api.js'
 import { todayIso } from '../utils/dates.js'
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@.]+$/
 
 // Mesmas regras do CreateUserRequestDto no back-end
 function validate(form) {
   const errs = {}
   if (!form.name.trim()) errs.name = 'Nome de usuário é obrigatório'
+  else if (form.name.trim().length > 50) errs.name = 'Use até 50 caracteres no nome de usuário'
+  else if (EMAIL_REGEX.test(form.name.trim())) errs.name = 'O nome de usuário não pode ser um endereço de e-mail'
   if (!form.email.trim()) errs.email = 'O email é obrigatório'
   else if (!EMAIL_REGEX.test(form.email.trim())) errs.email = 'Insira um email de formato válido'
   if (!form.password) errs.password = 'A senha é obrigatória'

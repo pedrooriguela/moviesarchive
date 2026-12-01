@@ -239,7 +239,7 @@ export default function HomePage({ user, token, onOpenMovie }) {
   }
 
   return (
-    <section className="window home-window" aria-labelledby="busca-titulo">
+    <section className="window home-window search-window" aria-labelledby="busca-titulo">
       <div className="window-title">
         <h1 id="busca-titulo">Buscar filmes</h1>
       </div>
