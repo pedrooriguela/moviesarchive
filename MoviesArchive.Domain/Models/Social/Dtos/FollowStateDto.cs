@@ -7,5 +7,5 @@ public class FollowStateDto
     public FollowStatus FollowStatus { get; set; }
     public bool FollowsMe { get; set; }
     public bool BlockedByMe { get; set; }
-    public int FollowersCount { get; set; }
+    public int? FollowersCount { get; set; }
 }

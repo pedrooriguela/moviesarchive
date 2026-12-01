@@ -310,7 +310,7 @@ export default function MoviePage({ movieId, token, user, backLabel, onBack, onP
 
   const reviewCount = reviews.data?.totalCount
   return (
-    <section className="window home-window" aria-labelledby="ficha-titulo">
+    <section className="window home-window resource-window" aria-labelledby="ficha-titulo">
       <div className="window-title">
         <h1 id="ficha-titulo">Ficha do filme</h1>
       </div>

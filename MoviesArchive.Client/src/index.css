@@ -45,6 +45,172 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Temas globais. O tema clássico mantém os tokens originais acima como padrão. */
+:root[data-theme='dark'] {
+  --bg: #111316;
+  --bg-dot: #1b1e22;
+  --panel: #22262b;
+  --panel-light: #30353b;
+  --accent: #a8832f;
+  --accent-2: #d1ad56;
+  --link: #f0cf7b;
+  --amber: #f0ca72;
+  --amber-deep: #9b741f;
+  --film: #090a0b;
+  --paper: #181b1f;
+  --text: #e5e6e8;
+  --text-h: #ffffff;
+  --text-soft: #b9bdc2;
+  --card-bg: #25292e;
+  --border: #626971;
+  --accent-border: #d1ad56;
+  --error: #ff8b8b;
+  --error-bg: #341b1b;
+  --success: #9ad6a0;
+  --success-bg: #17331d;
+  --title-bar: linear-gradient(90deg, #25292e, #3a3f45);
+  --raised: inset 0 0 0 1px #555b62;
+  --sunken: inset 0 0 0 1px #666d74;
+  --shallow: inset 0 0 0 1px #565d64;
+  --shadow: 0 8px 24px #0008;
+  --font-display: 'Trebuchet MS', Arial, sans-serif;
+  color-scheme: dark;
+}
+
+:root[data-theme='cinema'] {
+  --bg: #0c0808;
+  --bg-dot: #211010;
+  --panel: #1b1111;
+  --panel-light: #2a1717;
+  --accent: #7d1118;
+  --accent-2: #c3222c;
+  --link: #f6c966;
+  --amber: #f5cf78;
+  --amber-deep: #a2741f;
+  --film: #050303;
+  --paper: #120b0b;
+  --text: #f4e9dc;
+  --text-h: #fff8ed;
+  --text-soft: #cdbeb0;
+  --card-bg: #211414;
+  --border: #82543c;
+  --accent-border: #d22b2b;
+  --error: #ff8e86;
+  --error-bg: #3b1113;
+  --success: #a7dfaa;
+  --success-bg: #112b19;
+  --title-bar: linear-gradient(100deg, #4d080d, #8e131b 56%, #351014);
+  --raised: inset 0 0 0 1px #754734;
+  --sunken: inset 0 0 0 1px #9b6a44;
+  --shallow: inset 0 0 0 1px #734933;
+  --shadow: 0 10px 28px #0009;
+  --font-display: Georgia, 'Times New Roman', serif;
+  color-scheme: dark;
+}
+
+:root[data-theme='retro'] {
+  --bg: #efe1c4;
+  --bg-dot: #dfcca7;
+  --panel: #f2e5cc;
+  --panel-light: #fff3d9;
+  --accent: #873a2c;
+  --accent-2: #b65b3d;
+  --link: #853326;
+  --amber: #b27b27;
+  --amber-deep: #70451f;
+  --film: #38271d;
+  --paper: #fff5df;
+  --text: #30241b;
+  --text-h: #211811;
+  --text-soft: #66513d;
+  --card-bg: #f5e8ce;
+  --border: #9b7550;
+  --accent-border: #873a2c;
+  --error: #8d1e1b;
+  --error-bg: #fff0df;
+  --success: #245e37;
+  --success-bg: #e2f0dc;
+  --title-bar: linear-gradient(90deg, #7f3025, #b9583a);
+  --raised: inset 1px 1px #fff7e8, inset -1px -1px #765139, inset 2px 2px #f8e8c9, inset -2px -2px #a67a51;
+  --sunken: inset 1px 1px #866145, inset -1px -1px #fff8e8;
+  --shallow: inset 0 0 0 1px #a9825a;
+  --shadow: 0 4px 12px #6b482422;
+  --font-display: Georgia, 'Times New Roman', serif;
+  color-scheme: light;
+}
+
+:root[data-theme='pop'] {
+  --bg: #160d20;
+  --bg-dot: #2a1739;
+  --panel: #23152f;
+  --panel-light: #342044;
+  --accent: #792bd1;
+  --accent-2: #c249f0;
+  --link: #e6a7ff;
+  --amber: #f3c973;
+  --amber-deep: #9b6728;
+  --film: #0b0710;
+  --paper: #1d1228;
+  --text: #f0e5fa;
+  --text-h: #ffffff;
+  --text-soft: #c8b5d8;
+  --card-bg: #281936;
+  --border: #805697;
+  --accent-border: #df5cff;
+  --error: #ff999f;
+  --error-bg: #391522;
+  --success: #9de9bd;
+  --success-bg: #143222;
+  --title-bar: linear-gradient(110deg, #461078, #802bb8 55%, #bf32a7);
+  --raised: inset 0 0 0 1px #694a7d;
+  --sunken: inset 0 0 0 1px #8863a0;
+  --shallow: inset 0 0 0 1px #694a7d;
+  --shadow: 0 8px 24px #09040c99;
+  --font-display: 'Trebuchet MS', Arial, sans-serif;
+  color-scheme: dark;
+}
+
+:root[data-theme='contrast'] {
+  --bg: #000000;
+  --bg-dot: #171717;
+  --panel: #000000;
+  --panel-light: #101010;
+  --accent: #ffe600;
+  --accent-2: #ffe600;
+  --link: #ffff00;
+  --amber: #ffff00;
+  --amber-deep: #ffff00;
+  --film: #000000;
+  --paper: #000000;
+  --text: #ffffff;
+  --text-h: #ffffff;
+  --text-soft: #ffffff;
+  --card-bg: #050505;
+  --border: #ffffff;
+  --accent-border: #ffff00;
+  --error: #ff9999;
+  --error-bg: #180000;
+  --success: #9cff9c;
+  --success-bg: #001900;
+  --title-bar: #ffe600;
+  --raised: inset 0 0 0 2px #ffffff;
+  --sunken: inset 0 0 0 2px #ffff00;
+  --shallow: inset 0 0 0 2px #ffffff;
+  --shadow: none;
+  --font-display: Arial, sans-serif;
+  color-scheme: dark;
+}
+
+:root[data-theme='contrast'] .window-title h1,
+:root[data-theme='contrast'] .card h1 {
+  color: #000000;
+}
+
+:root[data-font-scale='small'] { font-size: 14px; }
+:root[data-font-scale='normal'] { font-size: 15px; }
+:root[data-font-scale='large'] { font-size: 17px; }
+:root[data-font-scale='xlarge'] { font-size: 19px; }
+
 *,
 *::before,
 *::after {

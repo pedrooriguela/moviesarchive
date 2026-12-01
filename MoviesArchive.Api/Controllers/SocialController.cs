@@ -35,6 +35,10 @@ public class SocialController : Controller
     public Task<IActionResult> GetReviewsAsync([FromRoute] Guid userId, [FromQuery] int page = 1, [FromQuery] int pageSize = 10) =>
         RunAsync(viewerId => _socialService.GetReviewsAsync(viewerId, userId, page, pageSize));
 
+    [HttpGet("api/users/{userId:guid}/activity")]
+    public Task<IActionResult> GetActivityAsync([FromRoute] Guid userId, [FromQuery] int page = 1, [FromQuery] int pageSize = 10) =>
+        RunAsync(viewerId => _socialService.GetActivityAsync(viewerId, userId, page, pageSize));
+
     [HttpGet("api/users/{userId:guid}/followers")]
     public Task<IActionResult> GetFollowersAsync([FromRoute] Guid userId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
         RunAsync(viewerId => _socialService.GetFollowersAsync(viewerId, userId, page, pageSize));
@@ -93,7 +97,8 @@ public class SocialController : Controller
         var result = await RunAsync(async viewerId =>
         {
             await _socialService.SetPrivacyAsync(viewerId, request.IsPrivate!.Value);
-            return new { isPrivate = request.IsPrivate.Value };
+            var profile = await _socialService.GetProfileAsync(viewerId, viewerId);
+            return new { isPrivate = profile.IsPrivate };
         });
         return result;
     }

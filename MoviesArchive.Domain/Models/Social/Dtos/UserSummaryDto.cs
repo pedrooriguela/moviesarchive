@@ -6,7 +6,9 @@ public class UserSummaryDto
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
     public string? PhotoUrl { get; set; }
+    public string AvatarBackgroundColor { get; set; } = "#3A3A3A";
     public bool IsPrivate { get; set; }
     public FollowStatus FollowStatus { get; set; }
 

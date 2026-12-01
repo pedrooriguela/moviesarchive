@@ -23,8 +23,8 @@ export default function FollowButton({ person, token, onChange, onError, small =
   }
 
   function unfollow() {
-    // Perfil privado: voltar a ver depende de um novo pedido aprovado
-    if (person.isPrivate && !window.confirm(`Deixar de seguir ${person.name}? O perfil é privado: para ver de novo, você terá que pedir.`)) {
+    // Recuperar acesso às seções Privadas exige um novo pedido aprovado.
+    if (person.isPrivate && !window.confirm(`Deixar de seguir ${person.name}? Para ver as seções privadas de novo, você terá que pedir para seguir.`)) {
       return
     }
     run(unfollowUser)

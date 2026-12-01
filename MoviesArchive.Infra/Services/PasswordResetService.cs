@@ -24,12 +24,14 @@ public class PasswordResetService : IPasswordResetService
 
     public async Task AskPasswordResetAsync(string email)
     {
-        var user = await _userRepository.GetByEmailAsync(email);
+        var user = await _userRepository.GetByEmailAsync(email.Trim());
+        // A resposta não informa se existe uma conta para este e-mail.
         if (user is null) return;
-        
-        await _userRepository.UpdatePasswordResetTokenAsync(user.Id, GerarToken(), DateTime.UtcNow.AddMinutes(30));
-        
-        var link = $"http://localhost:5173/redefinir-senha?token={user.PasswordResetToken}";
+
+        var token = GerarToken();
+        await _userRepository.UpdatePasswordResetTokenAsync(user.Id, token, DateTime.UtcNow.AddMinutes(30));
+
+        var link = $"http://localhost:5173/redefinir-senha?token={token}";
         await _emailService.SendAsync(user.Email, "Redefinição de senha",
             $"Clique no link para criar uma nova senha (vale por 30 minutos): {link}");
     }
@@ -37,7 +39,7 @@ public class PasswordResetService : IPasswordResetService
     public async Task<bool> ResetPasswordAsync(string newPassword, string token)
     {
         var user = await _userRepository.GetByPasswordResetTokenAsync(token);
-        if (user is null || user.PasswordResetExpiresAt < DateTime.UtcNow)
+        if (user is null || !user.PasswordResetExpiresAt.HasValue || user.PasswordResetExpiresAt.Value <= DateTime.UtcNow)
             return false;
         
         user.Password = _passwordHasherService.Hash(user, newPassword);

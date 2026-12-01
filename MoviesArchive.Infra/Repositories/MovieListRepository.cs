@@ -1,6 +1,7 @@
 using MoviesArchive.Infra.Database;
 using MoviesArchive.Domain.Interfaces;
 using MoviesArchive.Domain.Models.Lists;
+using MoviesArchive.Domain.Models.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace MoviesArchive.Infra.Repositories;
@@ -109,8 +110,18 @@ public class MovieListRepository : IMovieListRepository
             .Include(list => list.Items.OrderBy(item => item.Position))
             .ThenInclude(item => item.Movie);
 
-    // Consultas de terceiros ignoram listas privadas; o dono continua vendo todas as suas
+    // As duas permissões são necessárias: lista individual pública e seção autorizada.
+    // O dono continua vendo todas; bloqueios escondem também URLs diretas da lista.
     private IQueryable<MovieList> VisibleTo(Guid requesterId) =>
         ListsWithItems()
-            .Where(list => list.UserId == requesterId || list.IsPublic);
+            .Where(list => requesterId != Guid.Empty && (list.UserId == requesterId ||
+                (list.IsPublic && _dbContext.Users.Any(user => user.Id == list.UserId &&
+                    user.Name != ReservedUserNames.Removed &&
+                    ((list.IsWatchlist ? user.WatchlistVisibility : user.ListsVisibility) == ProfileVisibility.Public ||
+                        ((list.IsWatchlist ? user.WatchlistVisibility : user.ListsVisibility) == ProfileVisibility.Private &&
+                            _dbContext.UserFollows.Any(follow => follow.FollowerId == requesterId &&
+                                follow.FollowingId == user.Id && follow.IsAccepted)))) &&
+                    !_dbContext.UserBlocks.Any(block =>
+                        (block.BlockerId == requesterId && block.BlockedId == list.UserId) ||
+                        (block.BlockerId == list.UserId && block.BlockedId == requesterId)))));
 }

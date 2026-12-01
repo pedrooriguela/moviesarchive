@@ -13,6 +13,8 @@ using MoviesArchive.Domain.Common;
 using MoviesArchive.Domain.Models.Users;
 using MoviesArchive.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -69,6 +71,7 @@ builder.Services.AddScoped<IPlatformStatsRepository, PlatformStatsRepository>();
 builder.Services.AddScoped<IPlatformStatsService, PlatformStatsService>();
 builder.Services.AddScoped<ISocialRepository, SocialRepository>();
 builder.Services.AddScoped<ISocialService, SocialService>();
+builder.Services.AddScoped<IProfilePreferencesRepository, ProfilePreferencesRepository>();
 builder.Services.AddScoped<IAuthorizationHandler, AdminRequirementHandler>();
 builder.Services.AddCors(options =>
 {
@@ -78,6 +81,20 @@ builder.Services.AddCors(options =>
               .AllowAnyMethod()
               // Necessário para o navegador aceitar e enviar o cookie do refresh token
               .AllowCredentials());
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("support-message", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 3,
+            Window = TimeSpan.FromMinutes(15),
+            QueueLimit = 0,
+            AutoReplenishment = true,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+        }));
 });
 
 // Endpoints do painel do administrador: [Authorize(Policy = AdminPolicy.Name)]
@@ -99,7 +116,9 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseRouting();
 app.UseCors("AllowFrontend");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

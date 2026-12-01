@@ -4,7 +4,7 @@ import { requestPasswordReset } from '../services/api.js'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export default function ForgotPasswordPage({ onGoToLogin }) {
+export default function ForgotPasswordPage({ onGoToLogin, onGoToSignUp, onGoToSupport }) {
   const [email, setEmail] = useState('')
   const [fieldError, setFieldError] = useState('')
   const [error, setError] = useState('')
@@ -38,7 +38,7 @@ export default function ForgotPasswordPage({ onGoToLogin }) {
         <h1>Confira seu e-mail</h1>
         <div className="alert alert-success">
           Se <strong>{email.trim()}</strong> estiver cadastrado, enviamos um link para criar uma
-          nova senha. Ele vale por 15 minutos.
+          nova senha. Ele vale por 30 minutos.
         </div>
         <p className="subtitle">Não chegou? Olhe a caixa de spam ou peça de novo.</p>
         <button type="button" className="btn-secondary" onClick={() => setSent(false)}>
@@ -49,6 +49,8 @@ export default function ForgotPasswordPage({ onGoToLogin }) {
             Voltar para o login
           </button>
         </p>
+        <button type="button" className="btn-secondary signup-from-forgot" onClick={onGoToSignUp}>Criar conta</button>
+        <button type="button" className="link support-link" onClick={onGoToSupport}>Precisa de ajuda? Fale com o suporte</button>
       </div>
     )
   }
@@ -85,6 +87,8 @@ export default function ForgotPasswordPage({ onGoToLogin }) {
           Entrar
         </button>
       </p>
+      <button type="button" className="btn-secondary signup-from-forgot" onClick={onGoToSignUp}>Criar conta</button>
+      <button type="button" className="link support-link" onClick={onGoToSupport}>Precisa de ajuda? Fale com o suporte</button>
     </div>
   )
 }

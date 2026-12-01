@@ -30,6 +30,11 @@ export function getUserReviews(userId, { page, pageSize = 10 } = {}, token) {
   return authFetch(paged(`/api/users/${userId}/reviews`, { page, pageSize }), token)
 }
 
+/** GET /api/users/{id}/activity — eventos de avaliações e listas que o visitante pode ver. */
+export function getUserActivity(userId, { page, pageSize = 10 } = {}, token) {
+  return authFetch(paged(`/api/users/${userId}/activity`, { page, pageSize }), token)
+}
+
 /** GET /api/users/{id}/lists — listas públicas (vazio em perfil privado) */
 export function getUserLists(userId, token) {
   return authFetch(`/api/users/${userId}/lists`, token)

@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using MoviesArchive.Domain.Interfaces;
 using MoviesArchive.Domain.Models.Social;
+using MoviesArchive.Domain.Models.Social.Dtos;
+using MoviesArchive.Domain.Exceptions;
 using MoviesArchive.Domain.Models.Users;
 using MoviesArchive.Infra.Database;
 
@@ -23,29 +25,47 @@ public class SocialRepository : ISocialRepository
     public Task<User?> GetActiveUserAsync(Guid userId) =>
         ActiveUsers.FirstOrDefaultAsync(user => user.Id == userId);
 
-    public async Task<bool> SetPrivacyAsync(Guid userId, bool isPrivate) =>
-        await _dbContext.Users
-            .Where(user => user.Id == userId)
-            .ExecuteUpdateAsync(set => set.SetProperty(user => user.IsPrivate, isPrivate)) > 0;
+    public async Task<bool> SetPrivacyAsync(Guid userId, bool isPrivate)
+    {
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+        var users = await _dbContext.Users.FromSqlInterpolated(
+            $"SELECT * FROM \"Users\" WHERE \"Id\" = {userId} FOR UPDATE").ToListAsync();
+        var user = users.SingleOrDefault();
+        if (user == null) return false;
+        // A autenticação pode já ter carregado uma entidade tracked antes de obtermos o lock.
+        await _dbContext.Entry(user).ReloadAsync();
+        if (user.IsRemoved) return false;
+        ProfilePrivacyPolicy.ApplyPreset(user, isPrivate);
+        await _dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return true;
+    }
 
     public async Task<(List<User> Items, int TotalCount)> SearchAsync(Guid viewerId, string query, int page, int pageSize)
     {
-        var pattern = $"%{EscapeLike(query)}%";
-        var prefix = $"{EscapeLike(query)}%";
-
         var users = ActiveUsers
             .Where(user => user.Id != viewerId)
-            .Where(user => EF.Functions.ILike(user.Name, pattern, "\\"))
             .Where(user => !_dbContext.UserBlocks.Any(block =>
                 (block.BlockerId == viewerId && block.BlockedId == user.Id) ||
                 (block.BlockerId == user.Id && block.BlockedId == viewerId)));
 
+        IOrderedQueryable<User> ordered;
+        if (query.Length > 0)
+        {
+            var pattern = $"%{EscapeLike(query)}%";
+            var prefix = $"{EscapeLike(query)}%";
+            users = users.Where(user => EF.Functions.ILike(user.Name, pattern, "\\"));
+            // Quem começa com o texto buscado vem antes; depois, ordem alfabética.
+            ordered = users.OrderByDescending(user => EF.Functions.ILike(user.Name, prefix, "\\"))
+                .ThenBy(user => user.Name).ThenBy(user => user.Id);
+        }
+        else
+        {
+            ordered = users.OrderBy(user => user.Name).ThenBy(user => user.Id);
+        }
+
         var totalCount = await users.CountAsync();
-        // Quem começa com o texto buscado vem antes; depois, ordem alfabética
-        var items = await users
-            .OrderByDescending(user => EF.Functions.ILike(user.Name, prefix, "\\"))
-            .ThenBy(user => user.Name)
-            .ThenBy(user => user.Id)
+        var items = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -59,10 +79,26 @@ public class SocialRepository : ISocialRepository
         _dbContext.UserFollows.AsNoTracking()
             .FirstOrDefaultAsync(follow => follow.FollowerId == followerId && follow.FollowingId == followingId);
 
-    public async Task AddFollowAsync(UserFollow follow)
+    public async Task<bool> AddFollowAsync(UserFollow follow)
     {
+        // O mesmo lock das alterações de privacidade decide a ordem das duas ações.
+        // Assim uma requisição iniciada antes da troca para Público não cria pedido órfão.
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+        var users = await _dbContext.Users.FromSqlInterpolated(
+            $"SELECT * FROM \"Users\" WHERE \"Id\" = {follow.FollowingId} FOR UPDATE")
+            .AsNoTracking().ToListAsync();
+        var owner = users.SingleOrDefault();
+        if (owner == null || owner.IsRemoved || await HasBlockedAsync(follow.FollowingId, follow.FollowerId))
+            throw new SocialException(SocialErrorKind.NotFound, "user-not-found", "Usuário não encontrado.");
+        if (await HasBlockedAsync(follow.FollowerId, follow.FollowingId))
+            throw new SocialException(SocialErrorKind.Conflict, "blocked-by-me", $"Você bloqueou {owner.Name}. Desbloqueie para seguir.");
+        if (await _dbContext.UserFollows.AnyAsync(item => item.FollowerId == follow.FollowerId && item.FollowingId == follow.FollowingId))
+            return false;
+        follow.IsAccepted = !owner.IsPrivate;
         await _dbContext.UserFollows.AddAsync(follow);
         await _dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return true;
     }
 
     public async Task<bool> RemoveFollowAsync(Guid followerId, Guid followingId) =>
@@ -77,6 +113,17 @@ public class SocialRepository : ISocialRepository
 
     public async Task<List<Guid>> AcceptAllPendingAsync(Guid followingId)
     {
+        // A verificação do serviço pode ter ocorrido antes de outra troca para Privado.
+        // Revalidar sob o mesmo lock de Follow e privacidade impede aprovar pedidos novos
+        // com base na configuração Pública antiga.
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+        var users = await _dbContext.Users.FromSqlInterpolated(
+            $"SELECT * FROM \"Users\" WHERE \"Id\" = {followingId} FOR UPDATE")
+            .AsNoTracking().ToListAsync();
+        var owner = users.SingleOrDefault();
+        if (owner == null || owner.IsRemoved || owner.IsPrivate)
+            return [];
+
         var pending = await _dbContext.UserFollows.AsNoTracking()
             .Where(follow => follow.FollowingId == followingId && !follow.IsAccepted)
             .Select(follow => follow.FollowerId)
@@ -87,6 +134,7 @@ public class SocialRepository : ISocialRepository
         await _dbContext.UserFollows
             .Where(follow => follow.FollowingId == followingId && pending.Contains(follow.FollowerId))
             .ExecuteUpdateAsync(set => set.SetProperty(follow => follow.IsAccepted, true));
+        await transaction.CommitAsync();
         return pending;
     }
 
@@ -165,6 +213,12 @@ public class SocialRepository : ISocialRepository
     {
         await using var transaction = await _dbContext.Database.BeginTransactionAsync();
 
+        // A ordem fixa evita deadlock se as duas pessoas bloquearem uma à outra ao mesmo tempo.
+        // Follow trava o perfil alvo, portanto não pode criar vínculo durante este bloqueio.
+        await _dbContext.Users.FromSqlInterpolated(
+            $"SELECT * FROM \"Users\" WHERE \"Id\" IN ({blockerId}, {blockedId}) ORDER BY \"Id\" FOR UPDATE")
+            .AsNoTracking().ToListAsync();
+
         if (!await HasBlockedAsync(blockerId, blockedId))
         {
             await _dbContext.UserBlocks.AddAsync(new UserBlock(blockerId, blockedId));
@@ -194,8 +248,8 @@ public class SocialRepository : ISocialRepository
 
     // ---------- conteúdo do perfil ----------
 
-    // A junção com Movies aplica o filtro de classificação indicativa de quem vê:
-    // um menor não vê (nem conta) avaliações de filmes acima da idade dele
+    // A junção aplica a restrição de idade apenas ao conteúdo. A contagem abaixo
+    // desliga somente esse filtro, conservando o filtro de filmes removidos.
     private IQueryable<ReviewRow> ReviewsOf(Guid userId) =>
         _dbContext.Reviews.AsNoTracking()
             .Where(review => review.UserId == userId)
@@ -212,11 +266,20 @@ public class SocialRepository : ISocialRepository
                 });
 
     public Task<int> CountReviewsAsync(Guid userId) =>
-        ReviewsOf(userId).CountAsync();
+        _dbContext.Reviews.AsNoTracking()
+            .Where(review => review.UserId == userId)
+            .Join(_dbContext.Movies.IgnoreQueryFilters([MovieQueryFilters.AgeRating]),
+                review => review.MovieId, movie => movie.Id, (review, movie) => review.Id)
+            .CountAsync();
 
     // Listas que aparecem no perfil para os outros: as públicas (a watchlist conta, se for pública)
-    public Task<int> CountPublicListsAsync(Guid userId) =>
-        _dbContext.Lists.CountAsync(list => list.UserId == userId && list.IsPublic);
+    public Task<int> CountPublicListsAsync(Guid userId, bool includeLists = true, bool includeWatchlist = true) =>
+        _dbContext.Lists.CountAsync(list => list.UserId == userId && list.IsPublic &&
+            (list.IsWatchlist ? includeWatchlist : includeLists));
+
+    public Task<int?> CountWatchlistItemsAsync(Guid userId, bool isOwner) =>
+        _dbContext.Lists.Where(list => list.UserId == userId && list.IsWatchlist && (isOwner || list.IsPublic))
+            .Select(list => (int?)list.Items.Count).SingleOrDefaultAsync();
 
     public async Task<(List<ProfileReviewRow> Items, int TotalCount)> GetReviewsAsync(Guid userId, int page, int pageSize)
     {
@@ -233,6 +296,50 @@ public class SocialRepository : ISocialRepository
                 row.Id, row.MovieId, row.MovieTitle, row.PosterUrl, row.Rating, row.Comment, row.CreatedAt))
             .ToList();
         return (items, totalCount);
+    }
+
+    public async Task<(List<ProfileActivityDto> Items, int TotalCount)> GetActivityAsync(
+        Guid userId, bool isOwner, bool includeReviews, bool includeLists, bool includeWatchlist, int page, int pageSize)
+    {
+        // Uma atividade não reabre uma seção ou lista que a pessoa escolheu ocultar.
+        var reviews = ReviewsOf(userId).Where(_ => includeReviews).Select(review => new ActivityRow
+        {
+            Id = review.Id,
+            Type = "review",
+            CreatedAt = review.CreatedAt,
+            MovieId = review.MovieId,
+            MovieTitle = review.MovieTitle,
+            Rating = review.Rating,
+            ListId = null,
+            ListTitle = null,
+            MovieCount = null,
+        });
+        var lists = _dbContext.Lists.AsNoTracking()
+            .Where(list => list.UserId == userId && (isOwner || list.IsPublic) &&
+                (list.IsWatchlist ? includeWatchlist : includeLists))
+            .Select(list => new ActivityRow
+            {
+                Id = list.Id,
+                Type = "list",
+                CreatedAt = list.CreatedAt,
+                MovieId = null,
+                MovieTitle = null,
+                Rating = null,
+                ListId = list.Id,
+                ListTitle = list.Title,
+                MovieCount = list.Items.Count,
+            });
+        var activity = reviews.Concat(lists);
+        var total = await activity.CountAsync();
+        var rows = await activity.OrderByDescending(item => item.CreatedAt)
+            .ThenBy(item => item.Type).ThenBy(item => item.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        return (rows.Select(item => new ProfileActivityDto
+        {
+            Id = $"{item.Type}-{item.Id}", Type = item.Type, CreatedAt = item.CreatedAt,
+            MovieId = item.MovieId, MovieTitle = item.MovieTitle, Rating = item.Rating,
+            ListId = item.ListId, ListTitle = item.ListTitle, MovieCount = item.MovieCount,
+        }).ToList(), total);
     }
 
     // ---------- apoio ----------
@@ -253,6 +360,19 @@ public class SocialRepository : ISocialRepository
         public decimal Rating { get; init; }
         public string? Comment { get; init; }
         public DateTimeOffset CreatedAt { get; init; }
+    }
+
+    private sealed class ActivityRow
+    {
+        public Guid Id { get; init; }
+        public required string Type { get; init; }
+        public DateTimeOffset CreatedAt { get; init; }
+        public Guid? MovieId { get; init; }
+        public string? MovieTitle { get; init; }
+        public decimal? Rating { get; init; }
+        public Guid? ListId { get; init; }
+        public string? ListTitle { get; init; }
+        public int? MovieCount { get; init; }
     }
 
     private static async Task<(List<User> Items, int TotalCount)> PageAsync(

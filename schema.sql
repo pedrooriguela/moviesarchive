@@ -35,15 +35,48 @@ CREATE TABLE "Users" (
     "Id" uuid NOT NULL DEFAULT gen_random_uuid(),
     "Name" text NOT NULL,
     "Email" text NOT NULL,
+    "DisplayName" text,
+    "Bio" text,
+    "AvatarBackgroundColor" text NOT NULL DEFAULT '#3A3A3A',
+    "CoverPositionX" integer NOT NULL DEFAULT 50 CHECK ("CoverPositionX" BETWEEN 0 AND 100),
+    "CoverPositionY" integer NOT NULL DEFAULT 50 CHECK ("CoverPositionY" BETWEEN 0 AND 100),
+    "FavoriteGenres" text[] NOT NULL DEFAULT '{}',
+    "ThemeKey" text NOT NULL DEFAULT 'classic',
+    "FontScale" text NOT NULL DEFAULT 'normal',
+    "ProfileAccentColor" text NOT NULL DEFAULT '#D62728',
+    "ShowPublicLists" boolean NOT NULL DEFAULT true,
+    "ShowWatchlist" boolean NOT NULL DEFAULT false,
+    "ShowReviews" boolean NOT NULL DEFAULT true,
+    "ShowFollowers" boolean NOT NULL DEFAULT true,
+    "ShowBirthDate" boolean NOT NULL DEFAULT false,
+    "ShowProfilePhoto" boolean NOT NULL DEFAULT true,
+    "ShowProfileCover" boolean NOT NULL DEFAULT true,
+    "ShowListCovers" boolean NOT NULL DEFAULT true,
+    "ShowWatchlistPreview" boolean NOT NULL DEFAULT true,
+    -- As flags Show* acima são mantidas para conversão de versões antigas.
+    -- A visibilidade atual usa três níveis; capa/prévia de listas continuam opções de aparência.
+    "PhotoVisibility" text NOT NULL DEFAULT 'public',
+    "CoverVisibility" text NOT NULL DEFAULT 'public',
+    "BioVisibility" text NOT NULL DEFAULT 'public',
+    "GenresVisibility" text NOT NULL DEFAULT 'private',
+    "BirthdayVisibility" text NOT NULL DEFAULT 'particular',
+    "ReviewsVisibility" text NOT NULL DEFAULT 'private',
+    "ListsVisibility" text NOT NULL DEFAULT 'private',
+    "WatchlistVisibility" text NOT NULL DEFAULT 'particular',
+    "ConnectionsVisibility" text NOT NULL DEFAULT 'private',
+    "ActivityVisibility" text NOT NULL DEFAULT 'private',
     "Password" text NOT NULL,
-    -- Perfil privado: só seguidores aprovados veem avaliações, listas e seguidores
-    "IsPrivate" boolean NOT NULL DEFAULT false,
+    -- Qualquer seção private exige aprovação para seguir; o padrão contém seções privadas.
+    "IsPrivate" boolean NOT NULL DEFAULT true,
     "PhotoData" bytea,
     "PhotoContentType" text,
+    "CoverData" bytea,
+    "CoverContentType" text,
     "PasswordResetToken" text,
     "PasswordResetExpiresAt" timestamp with time zone,
     -- Opcional porque contas antigas não têm; a API exige no cadastro novo
     "BirthDate" date,
+    "CreatedAt" timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     -- Assinatura ATIVA de que a pessoa faz parte (titular ou convidada); nula = gratuita.
     -- A chave estrangeira é criada depois de "Subscriptions" (seção 12).
     "SubscriptionId" uuid,
@@ -51,7 +84,23 @@ CREATE TABLE "Users" (
     -- O primeiro é marcado à mão (UPDATE "Users" SET "IsAdmin" = true WHERE "Name" = '...').
     "IsAdmin" boolean NOT NULL DEFAULT false,
     CONSTRAINT "PK_Users" PRIMARY KEY ("Id"),
-    CONSTRAINT "CK_Users_BirthDate" CHECK ("BirthDate" IS NULL OR "BirthDate" >= DATE '1900-01-01')
+    CONSTRAINT "CK_Users_BirthDate" CHECK ("BirthDate" IS NULL OR "BirthDate" >= DATE '1900-01-01'),
+    CONSTRAINT "CK_Users_ThemeKey" CHECK ("ThemeKey" IN ('classic', 'dark', 'cinema', 'retro', 'pop', 'contrast')),
+    CONSTRAINT "CK_Users_FontScale" CHECK ("FontScale" IN ('small', 'normal', 'large', 'xlarge')),
+    CONSTRAINT "CK_Users_ProfileAccentColor" CHECK ("ProfileAccentColor" ~ '^#[0-9A-Fa-f]{6}$'),
+    CONSTRAINT "CK_Users_AvatarBackgroundColor" CHECK ("AvatarBackgroundColor" ~ '^#[0-9A-Fa-f]{6}$'),
+    CONSTRAINT "CK_Users_PhotoVisibility" CHECK ("PhotoVisibility" IN ('public', 'private', 'particular')),
+    CONSTRAINT "CK_Users_CoverVisibility" CHECK ("CoverVisibility" IN ('public', 'private', 'particular')),
+    CONSTRAINT "CK_Users_BioVisibility" CHECK ("BioVisibility" IN ('public', 'private', 'particular')),
+    CONSTRAINT "CK_Users_GenresVisibility" CHECK ("GenresVisibility" IN ('public', 'private', 'particular')),
+    CONSTRAINT "CK_Users_BirthdayVisibility" CHECK ("BirthdayVisibility" IN ('public', 'private', 'particular')),
+    CONSTRAINT "CK_Users_ReviewsVisibility" CHECK ("ReviewsVisibility" IN ('public', 'private', 'particular')),
+    CONSTRAINT "CK_Users_ListsVisibility" CHECK ("ListsVisibility" IN ('public', 'private', 'particular')),
+    CONSTRAINT "CK_Users_WatchlistVisibility" CHECK ("WatchlistVisibility" IN ('public', 'private', 'particular')),
+    CONSTRAINT "CK_Users_ConnectionsVisibility" CHECK ("ConnectionsVisibility" IN ('public', 'private', 'particular')),
+    CONSTRAINT "CK_Users_ActivityVisibility" CHECK ("ActivityVisibility" IN ('public', 'private', 'particular')),
+    CONSTRAINT "CK_Users_FavoriteGenres" CHECK (cardinality("FavoriteGenres") <= 6 AND "FavoriteGenres" <@
+        ARRAY['Acao','Comedia','Crime','Drama','Fantasia','FiccaoCientifica','Romance','Suspense','Terror']::text[])
 );
 
 -- Unicidade de email sem diferenciar maiúsculas/minúsculas

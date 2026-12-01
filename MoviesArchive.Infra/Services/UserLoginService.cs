@@ -1,5 +1,6 @@
 ﻿using MoviesArchive.Domain.Exceptions;
 using MoviesArchive.Domain.Interfaces;
+using System.ComponentModel.DataAnnotations;
 using MoviesArchive.Domain.Models.Auth;
 using MoviesArchive.Domain.Models.Users;
 using MoviesArchive.Domain.Models.Users.Dtos;
@@ -23,21 +24,29 @@ public class UserLoginService : IUserLoginService
 
     public async Task CreateAccountAsync(CreateUserRequestDto createUserRequestDto)
     {
+        // Também vale para chamadas ao serviço que não passaram pelo model binding da API.
+        Validator.ValidateProperty(createUserRequestDto.Name,
+            new ValidationContext(createUserRequestDto) { MemberName = nameof(CreateUserRequestDto.Name) });
+        Validator.ValidateProperty(createUserRequestDto.Email,
+            new ValidationContext(createUserRequestDto) { MemberName = nameof(CreateUserRequestDto.Email) });
+        var name = createUserRequestDto.Name.Trim();
+        var email = createUserRequestDto.Email.Trim();
+
         var birthDate = createUserRequestDto.BirthDate
             ?? throw new InvalidBirthDateException();
         if (!BirthDates.IsValid(birthDate, BirthDates.Today()))
             throw new InvalidBirthDateException();
 
-        if (ReservedUserNames.IsReserved(createUserRequestDto.Name))
+        if (ReservedUserNames.IsReserved(name))
             throw new UsernameAlreadyInUseException();
 
-        if (await _userRepository.GetByUsernameAsync(createUserRequestDto.Name) != null)
+        if (await _userRepository.GetByUsernameAsync(name) != null)
             throw new UsernameAlreadyInUseException();
 
-        if (await _userRepository.GetByEmailAsync(createUserRequestDto.Email) != null)
+        if (await _userRepository.GetByEmailAsync(email) != null)
             throw new EmailAlreadyInUseException();
 
-        var newUser = User.Builder.Create(createUserRequestDto.Name, createUserRequestDto.Email);
+        var newUser = User.Builder.Create(name, email);
         newUser.BirthDate = birthDate;
 
         var hashedPassword = _passwordHasherService.Hash(newUser, createUserRequestDto.Password);
@@ -50,7 +59,11 @@ public class UserLoginService : IUserLoginService
     // JWT curto + refresh token (que o controller grava num cookie httpOnly)
     public async Task<AuthTokens> LogInAsync(LogInUserRequestDto logInUserRequestDto)
     {
-        var user = await _userRepository.GetByUsernameAsync(logInUserRequestDto.Name);
+        var login = logInUserRequestDto.Name.Trim();
+        var isEmail = UserLoginIdentifiers.IsEmail(login);
+        var user = isEmail
+            ? await _userRepository.GetByEmailAsync(login)
+            : await _userRepository.GetByUsernameAsync(login);
 
         if (user == null)
             throw new WrongUsernameOrPasswordException();

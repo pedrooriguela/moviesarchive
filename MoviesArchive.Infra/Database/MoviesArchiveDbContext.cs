@@ -60,6 +60,30 @@ public class MoviesArchiveDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.Property(u => u.IsPrivate).HasDefaultValue(true);
+            entity.Property(u => u.FavoriteGenres).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]");
+            entity.Property(u => u.ThemeKey).HasDefaultValue("classic");
+            entity.Property(u => u.FontScale).HasDefaultValue("normal");
+            entity.Property(u => u.ProfileAccentColor).HasDefaultValue("#D62728");
+            entity.Property(u => u.AvatarBackgroundColor).HasDefaultValue("#3A3A3A");
+            entity.Property(u => u.CoverPositionX).HasDefaultValue(50);
+            entity.Property(u => u.CoverPositionY).HasDefaultValue(50);
+            entity.Property(u => u.PhotoVisibility).HasDefaultValue(ProfileVisibility.Public);
+            entity.Property(u => u.CoverVisibility).HasDefaultValue(ProfileVisibility.Public);
+            entity.Property(u => u.BioVisibility).HasDefaultValue(ProfileVisibility.Public);
+            entity.Property(u => u.GenresVisibility).HasDefaultValue(ProfileVisibility.Private);
+            entity.Property(u => u.BirthdayVisibility).HasDefaultValue(ProfileVisibility.Particular);
+            entity.Property(u => u.ReviewsVisibility).HasDefaultValue(ProfileVisibility.Private);
+            entity.Property(u => u.ListsVisibility).HasDefaultValue(ProfileVisibility.Private);
+            entity.Property(u => u.WatchlistVisibility).HasDefaultValue(ProfileVisibility.Particular);
+            entity.Property(u => u.ConnectionsVisibility).HasDefaultValue(ProfileVisibility.Private);
+            entity.Property(u => u.ActivityVisibility).HasDefaultValue(ProfileVisibility.Private);
+            entity.Property(u => u.ShowListCovers).HasDefaultValue(true);
+            entity.Property(u => u.ShowWatchlistPreview).HasDefaultValue(true);
+            entity.Property(u => u.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+        });
 
         modelBuilder.Entity<Review>()
             .HasOne<User>()

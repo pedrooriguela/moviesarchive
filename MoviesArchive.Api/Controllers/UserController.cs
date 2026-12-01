@@ -14,24 +14,28 @@ namespace MoviesArchive.Api.Controllers;
 public class UserController : Controller
 {
     private const long MaxPhotoSize = 5 * 1024 * 1024;
+    private const long MaxCoverSize = 512 * 1024;
     private readonly IUserRepository _userRepository;
     private readonly IJwtService _jwtService;
     private readonly IUserLoginService _userLoginService;
     private readonly IPasswordResetService _passwordResetService;
     private readonly IAccountDeletionService _accountDeletionService;
+    private readonly ISocialRepository _socialRepository;
 
     public UserController(
         IUserRepository userRepository,
         IUserLoginService userLoginService,
         IJwtService jwtService,
         IPasswordResetService passwordResetService,
-        IAccountDeletionService accountDeletionService)
+        IAccountDeletionService accountDeletionService,
+        ISocialRepository socialRepository)
     {
         _userRepository = userRepository;
         _userLoginService = userLoginService;
         _jwtService = jwtService;
         _passwordResetService = passwordResetService;
         _accountDeletionService = accountDeletionService;
+        _socialRepository = socialRepository;
     }
 
     [HttpPost("api/users/signup")]
@@ -88,24 +92,40 @@ public class UserController : Controller
         return Ok(new UserProfileResponseDto
         {
             Name = user.Name,
+            DisplayName = user.DisplayName,
             Email = user.Email,
             PhotoUrl = GetPhotoUrl(user.Id, user.PhotoData != null),
+            CoverUrl = GetCoverUrl(user.Id, user.CoverData != null),
+            AvatarBackgroundColor = user.AvatarBackgroundColor,
             BirthDate = user.BirthDate,
             IsAdmin = user.IsAdmin,
             IsPrivate = user.IsPrivate
         });
     }
 
-    [AllowAnonymous]
+    [Authorize]
     [HttpGet("api/users/{userId:guid}/photo")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetProfilePhotoAsync(Guid userId)
     {
         var user = await _userRepository.GetByIdAsync(userId);
-        if (user?.PhotoData == null || user.PhotoContentType == null)
+        if (user?.PhotoData == null || user.PhotoContentType == null ||
+            !await CanViewMediaAsync(user, user.PhotoVisibility))
             return NotFound();
 
         return File(user.PhotoData, user.PhotoContentType);
+    }
+
+    [Authorize]
+    [HttpGet("api/users/{userId:guid}/cover")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetProfileCoverAsync(Guid userId)
+    {
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user?.CoverData == null || user.CoverContentType == null ||
+            !await CanViewMediaAsync(user, user.CoverVisibility))
+            return NotFound();
+        return File(user.CoverData, user.CoverContentType);
     }
 
     [Authorize]
@@ -155,8 +175,11 @@ public class UserController : Controller
         return Ok(new UserProfileResponseDto
         {
             Name = user!.Name,
+            DisplayName = user.DisplayName,
             Email = user.Email,
             PhotoUrl = GetPhotoUrl(user.Id, user.PhotoData != null),
+            CoverUrl = GetCoverUrl(user.Id, user.CoverData != null),
+            AvatarBackgroundColor = user.AvatarBackgroundColor,
             BirthDate = user.BirthDate,
             IsAdmin = user.IsAdmin,
             IsPrivate = user.IsPrivate
@@ -209,6 +232,35 @@ public class UserController : Controller
     }
 
     [Authorize]
+    [HttpPut("api/users/me/cover")]
+    [RequestSizeLimit(MaxCoverSize + 64 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxCoverSize + 64 * 1024)]
+    public async Task<IActionResult> UpdateMyProfileCoverAsync([FromForm] IFormFile? cover)
+    {
+        var userId = GetAuthenticatedUserId();
+        if (userId == null) return Unauthorized();
+        if (cover == null || cover.Length == 0) return BadRequest(new { message = "Selecione uma capa para enviar." });
+        if (cover.Length > MaxCoverSize) return BadRequest(new { message = "A capa deve ter no máximo 512 KB." });
+
+        await using var buffer = new MemoryStream();
+        await cover.CopyToAsync(buffer);
+        var data = buffer.ToArray();
+        var contentType = DetectPhotoContentType(data);
+        if (contentType == null) return BadRequest(new { message = "Envie uma imagem JPEG, PNG ou WebP válida." });
+        if (!await _userRepository.UpdateProfileCoverAsync(userId.Value, data, contentType)) return NotFound();
+        return Ok(new { coverUrl = GetCoverUrl(userId.Value, hasCover: true) });
+    }
+
+    [Authorize]
+    [HttpDelete("api/users/me/cover")]
+    public async Task<IActionResult> RemoveMyProfileCoverAsync()
+    {
+        var userId = GetAuthenticatedUserId();
+        if (userId == null) return Unauthorized();
+        return await _userRepository.RemoveProfileCoverAsync(userId.Value) ? NoContent() : NotFound();
+    }
+
+    [Authorize]
     [HttpDelete("api/users/me")]
     public async Task<IActionResult> DeleteMyAccountAsync([FromBody] DeleteAccountRequestDto request)
     {
@@ -234,6 +286,19 @@ public class UserController : Controller
 
     private static string? GetPhotoUrl(Guid userId, bool hasPhoto) =>
         hasPhoto ? $"/api/users/{userId}/photo" : null;
+
+    private static string? GetCoverUrl(Guid userId, bool hasCover) =>
+        hasCover ? $"/api/users/{userId}/cover" : null;
+
+    private async Task<bool> CanViewMediaAsync(User owner, string visibility)
+    {
+        if (GetAuthenticatedUserId() is not Guid viewer || owner.IsRemoved) return false;
+        if (owner.Id == viewer) return true;
+        if (await _socialRepository.GetActiveUserAsync(viewer) == null ||
+            await _socialRepository.IsBlockedEitherWayAsync(viewer, owner.Id)) return false;
+        var follow = await _socialRepository.GetFollowAsync(viewer, owner.Id);
+        return ProfileVisibility.CanView(visibility, false, follow?.IsAccepted == true);
+    }
 
     private static string? DetectPhotoContentType(byte[] data)
     {
@@ -268,9 +333,14 @@ public class UserController : Controller
             await _passwordResetService.AskPasswordResetAsync(email);
             return Ok();
         }
-        catch(Exception ex)
+        catch (InvalidOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = ex.Message });
+        }
+        catch (Exception)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway,
+                new { message = "Não foi possível enviar o e-mail de recuperação agora. Tente novamente mais tarde." });
         }
     }
 
@@ -279,7 +349,9 @@ public class UserController : Controller
     {
         try
         {
-            await _passwordResetService.ResetPasswordAsync(request.NewPassword, request.Token);
+            var reset = await _passwordResetService.ResetPasswordAsync(request.NewPassword, request.Token);
+            if (!reset)
+                return BadRequest(new { message = "Este link de redefinição expirou ou já foi usado. Peça um novo para continuar." });
             return Ok();
         }
         catch(Exception ex)

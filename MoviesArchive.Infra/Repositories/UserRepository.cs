@@ -80,6 +80,26 @@ public class UserRepository : IUserRepository
         return true;
     }
 
+    public async Task<bool> UpdateProfileCoverAsync(Guid id, byte[] coverData, string contentType)
+    {
+        var user = await _dbContext.Users.FirstOrDefaultAsync(p => p.Id == id);
+        if (user == null || user.Name == ReservedUserNames.Removed) return false;
+        user.CoverData = coverData;
+        user.CoverContentType = contentType;
+        await _dbContext.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> RemoveProfileCoverAsync(Guid id)
+    {
+        var user = await _dbContext.Users.FirstOrDefaultAsync(p => p.Id == id);
+        if (user == null || user.Name == ReservedUserNames.Removed) return false;
+        user.CoverData = null;
+        user.CoverContentType = null;
+        await _dbContext.SaveChangesAsync();
+        return true;
+    }
+
     public async Task<bool> Delete(Guid id)
     {
         var user = await GetByIdAsync(id);
@@ -139,6 +159,11 @@ public class UserRepository : IUserRepository
         user.Password = unusablePasswordHash;
         user.PhotoData = null;
         user.PhotoContentType = null;
+        user.CoverData = null;
+        user.CoverContentType = null;
+        user.DisplayName = null;
+        user.Bio = null;
+        user.FavoriteGenres = [];
         user.PasswordResetToken = null;
         user.PasswordResetExpiresAt = null;
         // Sai do plano de que fazia parte (se era titular, a assinatura já foi encerrada antes)
@@ -174,7 +199,8 @@ public class UserRepository : IUserRepository
 
     public async Task<User?> GetByEmailAsync(string email)
     {
-        var user = await _dbContext.Users.Where(p => p.Email == email).FirstOrDefaultAsync();
+        var normalizedEmail = email.Trim().ToUpper();
+        var user = await _dbContext.Users.Where(p => p.Email.ToUpper() == normalizedEmail).FirstOrDefaultAsync();
         return user;
     }
 

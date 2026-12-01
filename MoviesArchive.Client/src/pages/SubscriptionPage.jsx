@@ -405,7 +405,7 @@ export default function SubscriptionPage({ token, user, onBack, onOpenPlans, onO
 
   const subscription = data.state?.subscription
   return (
-    <section className="window home-window" aria-labelledby="assinatura-titulo">
+    <section className="window home-window resource-window" aria-labelledby="assinatura-titulo">
       <div className="window-title">
         <h1 id="assinatura-titulo">Minha assinatura</h1>
       </div>

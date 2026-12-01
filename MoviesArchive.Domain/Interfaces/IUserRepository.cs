@@ -10,6 +10,8 @@ public interface IUserRepository
     Task<bool> SetBirthDateAsync(Guid id, DateOnly birthDate);
     Task<bool> UpdateProfilePhotoAsync(Guid id, byte[] photoData, string contentType);
     Task<bool> RemoveProfilePhotoAsync(Guid id);
+    Task<bool> UpdateProfileCoverAsync(Guid id, byte[] coverData, string contentType);
+    Task<bool> RemoveProfileCoverAsync(Guid id);
     Task<bool> Delete(Guid id);
     Task<bool> AnonymizeAsync(Guid id, string unusablePasswordHash);
     Task<User?> GetByIdAsync(Guid id);

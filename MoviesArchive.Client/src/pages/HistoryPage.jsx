@@ -199,7 +199,7 @@ export default function HistoryPage({ token, onBack, onExplore, onOpenMovie }) {
   }
 
   return (
-    <section className="window home-window" aria-labelledby="historico-titulo">
+    <section className="window home-window resource-window" aria-labelledby="historico-titulo">
       <div className="window-title">
         <h1 id="historico-titulo">Meu histórico</h1>
       </div>

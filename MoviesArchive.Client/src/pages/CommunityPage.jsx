@@ -76,17 +76,14 @@ function SearchPanel({ token }) {
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>
-      {term ? (
-        <PeopleList
-          key={term}
-          load={load}
-          label="Resultado da busca"
-          emptyText={`Ninguém com "${term}" no nome.`}
-          renderActions={(person, update, setError) => rowFollowButton(person, update, setError, token)}
-        />
-      ) : (
-        <p className="people-empty">Digite parte de um nome de usuário para encontrar pessoas.</p>
-      )}
+      <p className="field-hint">Conheça os perfis cadastrados ou busque por um nome de usuário.</p>
+      <PeopleList
+        key={term}
+        load={load}
+        label={term ? 'Resultado da busca' : 'Pessoas para conhecer'}
+        emptyText={term ? `Ninguém com "${term}" no nome.` : 'Nenhuma pessoa disponível no momento.'}
+        renderActions={(person, update, setError) => rowFollowButton(person, update, setError, token)}
+      />
     </>
   )
 }

@@ -9,10 +9,8 @@ using MoviesArchive.Domain.Models.Users;
 
 namespace MoviesArchive.Infra.Services;
 
-// Regras do social:
-// - perfil público: qualquer pessoa vê avaliações, listas públicas e seguidores, e seguir é imediato
-// - perfil privado: nome, foto e contadores aparecem para todos; o resto só para seguidores aprovados.
-//   Seguir vira um pedido, que a pessoa aceita ou recusa. Ao tornar o perfil público, os pedidos são aceitos.
+// O perfil geral determina se seguir é imediato ou exige aprovação.
+// Cada seção determina seu próprio público, sem reabrir conteúdo Particular.
 // - bloqueio vale para os dois lados: quem bloqueou e quem foi bloqueado deixam de se seguir, não se
 //   encontram na busca e não veem as avaliações e respostas um do outro. Para quem foi bloqueado,
 //   o perfil de quem bloqueou simplesmente não existe.
@@ -45,8 +43,6 @@ public class SocialService : ISocialService
     {
         (page, pageSize) = Paging(page, pageSize);
         var text = query?.Trim() ?? string.Empty;
-        if (text.Length == 0)
-            return Paged(new List<UserSummaryDto>(), 0, page, pageSize);
         if (text.Length > MaxQueryLength)
             text = text[..MaxQueryLength];
 
@@ -62,30 +58,58 @@ public class SocialService : ISocialService
         var outgoing = isMe ? null : await _social.GetFollowAsync(viewerId, userId);
         var incoming = isMe ? null : await _social.GetFollowAsync(userId, viewerId);
         var blockedByMe = !isMe && await _social.HasBlockedAsync(viewerId, userId);
+        var approved = outgoing?.IsAccepted == true;
+        bool CanSee(string visibility) => !blockedByMe && ProfileVisibility.CanView(visibility, isMe, approved);
+        bool CanCount(string visibility) => !blockedByMe && (isMe || visibility != ProfileVisibility.Particular);
 
         return new UserProfileDto
         {
             Id = user.Id,
             Name = user.Name,
-            PhotoUrl = PhotoUrl(user),
+            DisplayName = user.DisplayName ?? user.Name,
+            Bio = CanSee(user.BioVisibility) ? user.Bio : null,
+            PhotoUrl = CanSee(user.PhotoVisibility) ? PhotoUrl(user) : null,
+            CoverUrl = CanSee(user.CoverVisibility) && user.CoverData != null ? $"/api/users/{user.Id}/cover" : null,
+            AvatarBackgroundColor = user.AvatarBackgroundColor,
+            CoverPositionX = user.CoverPositionX,
+            CoverPositionY = user.CoverPositionY,
+            FavoriteGenres = CanSee(user.GenresVisibility) ? user.FavoriteGenres : [],
+            Birthday = CanSee(user.BirthdayVisibility)
+                ? user.BirthDate?.ToString("dd/MM", System.Globalization.CultureInfo.InvariantCulture) : null,
+            JoinedAt = CanSee(user.ConnectionsVisibility) ? user.CreatedAt : null,
+            ProfileAccentColor = user.ProfileAccentColor,
+            ShowListCovers = user.ShowListCovers,
+            ShowWatchlistPreview = user.ShowWatchlistPreview,
             IsPrivate = user.IsPrivate,
             IsMe = isMe,
             FollowStatus = StatusOf(outgoing),
             FollowsMe = incoming?.IsAccepted == true,
             HasRequestedToFollowMe = incoming is { IsAccepted: false },
             BlockedByMe = blockedByMe,
-            CanViewContent = CanView(user, viewerId, outgoing, blockedByMe),
-            FollowersCount = await _social.CountFollowersAsync(userId),
-            FollowingCount = await _social.CountFollowingAsync(userId),
-            ReviewCount = await _social.CountReviewsAsync(userId),
-            ListCount = await _social.CountPublicListsAsync(userId),
+            CanViewContent = !blockedByMe,
+            SectionAccess = new Dictionary<string, string>
+            {
+                ["reviews"] = SectionAccess(user.ReviewsVisibility, isMe, approved, blockedByMe),
+                ["lists"] = SectionAccess(user.ListsVisibility, isMe, approved, blockedByMe),
+                ["watchlist"] = SectionAccess(user.WatchlistVisibility, isMe, approved, blockedByMe),
+                ["connections"] = SectionAccess(user.ConnectionsVisibility, isMe, approved, blockedByMe),
+                ["activity"] = SectionAccess(user.ActivityVisibility, isMe, approved, blockedByMe),
+            },
+            FollowersCount = CanCount(user.ConnectionsVisibility) ? await _social.CountFollowersAsync(userId) : null,
+            FollowingCount = CanCount(user.ConnectionsVisibility) ? await _social.CountFollowingAsync(userId) : null,
+            ReviewCount = CanCount(user.ReviewsVisibility) ? await _social.CountReviewsAsync(userId) : null,
+            ListCount = CanCount(user.ListsVisibility)
+                ? await _social.CountPublicListsAsync(userId, includeWatchlist: CanCount(user.WatchlistVisibility)) : null,
+            WatchlistCount = CanCount(user.WatchlistVisibility) ? await _social.CountWatchlistItemsAsync(userId, isMe) : null,
         };
     }
 
     public async Task<PagedResponseDto<ProfileReviewDto>> GetReviewsAsync(Guid viewerId, Guid userId, int page, int pageSize)
     {
         (page, pageSize) = Paging(page, pageSize);
-        await EnsureCanViewContentAsync(viewerId, userId);
+        var context = await GetContentContextAsync(viewerId, userId);
+        if (!EnsureSectionAccess(context.User.ReviewsVisibility, context.IsOwner, context.Approved))
+            return Paged(new List<ProfileReviewDto>(), 0, page, pageSize);
 
         var (rows, total) = await _social.GetReviewsAsync(userId, page, pageSize);
         var engagement = await _interactions.GetReviewEngagementAsync(rows.Select(row => row.Id).ToList(), viewerId);
@@ -116,16 +140,23 @@ public class SocialService : ISocialService
     public Task<PagedResponseDto<UserSummaryDto>> GetFollowingAsync(Guid viewerId, Guid userId, int page, int pageSize) =>
         PeopleOfProfileAsync(viewerId, userId, page, pageSize, _social.GetFollowingAsync);
 
+    public async Task<PagedResponseDto<ProfileActivityDto>> GetActivityAsync(Guid viewerId, Guid userId, int page, int pageSize)
+    {
+        (page, pageSize) = Paging(page, pageSize);
+        var context = await GetContentContextAsync(viewerId, userId);
+        if (!EnsureSectionAccess(context.User.ActivityVisibility, context.IsOwner, context.Approved))
+            return Paged(new List<ProfileActivityDto>(), 0, page, pageSize);
+        bool CanSee(string visibility) => ProfileVisibility.CanView(visibility, context.IsOwner, context.Approved);
+        var (items, total) = await _social.GetActivityAsync(userId, context.IsOwner,
+            CanSee(context.User.ReviewsVisibility), CanSee(context.User.ListsVisibility),
+            CanSee(context.User.WatchlistVisibility), page, pageSize);
+        return Paged(items, total, page, pageSize);
+    }
+
     public async Task<bool> CanViewContentAsync(Guid ownerId, Guid viewerId)
     {
-        if (ownerId == viewerId)
-            return true;
-
         var owner = await _social.GetActiveUserAsync(ownerId);
-        if (owner == null || await _social.IsBlockedEitherWayAsync(viewerId, ownerId))
-            return false;
-
-        return CanView(owner, viewerId, await _social.GetFollowAsync(viewerId, ownerId), blockedByMe: false);
+        return owner != null && (ownerId == viewerId || !await _social.IsBlockedEitherWayAsync(viewerId, ownerId));
     }
 
     // ---------- seguir ----------
@@ -142,9 +173,9 @@ public class SocialService : ISocialService
         // Já segue ou já pediu: nada muda (clicar duas vezes não duplica nem reenvia o aviso)
         if (await _social.GetFollowAsync(viewerId, userId) == null)
         {
-            var accepted = !user.IsPrivate;
-            await _social.AddFollowAsync(new UserFollow(viewerId, userId, accepted));
-            await NotifyAsync(userId, viewerId, accepted ? NotificationType.NewFollower : NotificationType.FollowRequested);
+            var follow = new UserFollow(viewerId, userId, !user.IsPrivate);
+            if (await _social.AddFollowAsync(follow))
+                await NotifyAsync(userId, viewerId, follow.IsAccepted ? NotificationType.NewFollower : NotificationType.FollowRequested);
         }
 
         return await StateAsync(viewerId, userId);
@@ -228,7 +259,7 @@ public class SocialService : ISocialService
         (page, pageSize) = Paging(page, pageSize);
         var (users, total) = await _social.GetBlockedAsync(viewerId, page, pageSize);
         // Bloqueados não têm relação de seguir com quem bloqueou
-        var items = users.Select(user => Summary(user, FollowStatus.None, followsMe: false)).ToList();
+        var items = users.Select(user => Summary(user, FollowStatus.None, followsMe: false, canSeePhoto: false)).ToList();
         return Paged(items, total, page, pageSize);
     }
 
@@ -239,8 +270,14 @@ public class SocialService : ISocialService
         if (!await _social.SetPrivacyAsync(viewerId, isPrivate))
             throw UserNotFound();
 
-        if (isPrivate)
-            return;
+        await ProcessPublicProfileAsync(viewerId);
+    }
+
+    public async Task ProcessPublicProfileAsync(Guid viewerId)
+    {
+        var user = await _social.GetActiveUserAsync(viewerId);
+        if (user == null) throw UserNotFound();
+        if (user.IsPrivate) return;
 
         // Perfil público não tem pedidos: quem estava esperando passa a seguir e é avisado
         var accepted = await _social.AcceptAllPendingAsync(viewerId);
@@ -264,27 +301,37 @@ public class SocialService : ISocialService
         return user;
     }
 
-    private async Task EnsureCanViewContentAsync(Guid viewerId, Guid userId)
+    private async Task<(User User, bool IsOwner, bool Approved)> GetContentContextAsync(Guid viewerId, Guid userId)
     {
         var user = await GetVisibleUserAsync(viewerId, userId);
         if (userId == viewerId)
-            return;
+            return (user, true, true);
 
         if (await _social.HasBlockedAsync(viewerId, userId))
             throw Forbidden("blocked-by-me", $"Você bloqueou {user.Name}.");
-        if (!CanView(user, viewerId, await _social.GetFollowAsync(viewerId, userId), blockedByMe: false))
-            throw Forbidden("private-profile", $"O perfil de {user.Name} é privado.");
+        return (user, false, (await _social.GetFollowAsync(viewerId, userId))?.IsAccepted == true);
     }
 
-    private static bool CanView(User owner, Guid viewerId, UserFollow? viewerFollow, bool blockedByMe) =>
-        owner.Id == viewerId || (!blockedByMe && (!owner.IsPrivate || viewerFollow?.IsAccepted == true));
+    private static string SectionAccess(string visibility, bool isOwner, bool approved, bool blocked) =>
+        blocked ? "empty" : ProfileVisibility.Access(visibility, isOwner, approved);
+
+    // Particular se comporta como vazio; Privado não aprovado conserva a mensagem da aba.
+    private static bool EnsureSectionAccess(string visibility, bool isOwner, bool approved)
+    {
+        if (ProfileVisibility.CanView(visibility, isOwner, approved)) return true;
+        if (visibility == ProfileVisibility.Private)
+            throw Forbidden("private-section", "Conteúdo Privado");
+        return false;
+    }
 
     private async Task<PagedResponseDto<UserSummaryDto>> PeopleOfProfileAsync(
         Guid viewerId, Guid userId, int page, int pageSize,
         Func<Guid, IReadOnlyCollection<Guid>, int, int, Task<(List<User> Items, int TotalCount)>> load)
     {
         (page, pageSize) = Paging(page, pageSize);
-        await EnsureCanViewContentAsync(viewerId, userId);
+        var context = await GetContentContextAsync(viewerId, userId);
+        if (!EnsureSectionAccess(context.User.ConnectionsVisibility, context.IsOwner, context.Approved))
+            return Paged(new List<UserSummaryDto>(), 0, page, pageSize);
 
         // Quem tem bloqueio com quem vê não aparece nas listas dele
         var hidden = await _social.GetBlockRelatedIdsAsync(viewerId);
@@ -299,15 +346,18 @@ public class SocialService : ISocialService
         {
             var outgoing = follows.FirstOrDefault(follow => follow.FollowerId == viewerId && follow.FollowingId == user.Id);
             var incoming = follows.FirstOrDefault(follow => follow.FollowerId == user.Id && follow.FollowingId == viewerId);
-            return Summary(user, user.Id == viewerId ? FollowStatus.None : StatusOf(outgoing), incoming?.IsAccepted == true);
+            return Summary(user, user.Id == viewerId ? FollowStatus.None : StatusOf(outgoing), incoming?.IsAccepted == true,
+                ProfileVisibility.CanView(user.PhotoVisibility, user.Id == viewerId, outgoing?.IsAccepted == true));
         }).ToList();
     }
 
-    private static UserSummaryDto Summary(User user, FollowStatus status, bool followsMe) => new()
+    private static UserSummaryDto Summary(User user, FollowStatus status, bool followsMe, bool canSeePhoto) => new()
     {
         Id = user.Id,
         Name = user.Name,
-        PhotoUrl = PhotoUrl(user),
+        DisplayName = user.DisplayName ?? user.Name,
+        PhotoUrl = canSeePhoto ? PhotoUrl(user) : null,
+        AvatarBackgroundColor = user.AvatarBackgroundColor,
         IsPrivate = user.IsPrivate,
         FollowStatus = status,
         FollowsMe = followsMe,
@@ -317,12 +367,16 @@ public class SocialService : ISocialService
     {
         var outgoing = await _social.GetFollowAsync(viewerId, userId);
         var incoming = await _social.GetFollowAsync(userId, viewerId);
+        var user = await _social.GetActiveUserAsync(userId);
+        var blockedEitherWay = await _social.IsBlockedEitherWayAsync(viewerId, userId);
         return new FollowStateDto
         {
             FollowStatus = StatusOf(outgoing),
             FollowsMe = incoming?.IsAccepted == true,
             BlockedByMe = await _social.HasBlockedAsync(viewerId, userId),
-            FollowersCount = await _social.CountFollowersAsync(userId),
+            FollowersCount = user != null && !blockedEitherWay &&
+                (userId == viewerId || user.ConnectionsVisibility != ProfileVisibility.Particular)
+                ? await _social.CountFollowersAsync(userId) : null,
         };
     }
 

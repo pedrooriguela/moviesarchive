@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import LandingPage from './pages/LandingPage.jsx'
 import HomePage from './pages/HomePage.jsx'
+import ProfileWorkspace from './pages/ProfileWorkspace.jsx'
+import { DEFAULT_PREFERENCES } from './pages/profileOptions.js'
 import LoginPage from './pages/LoginPage.jsx'
 import SignUpPage from './pages/SignUpPage.jsx'
-import ProfilePage from './pages/ProfilePage.jsx'
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
+import SupportPage from './pages/SupportPage.jsx'
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
 import ListsPage from './pages/ListsPage.jsx'
 import MoviePage from './pages/MoviePage.jsx'
@@ -14,14 +16,13 @@ import PlansPage from './pages/PlansPage.jsx'
 import SubscriptionPage from './pages/SubscriptionPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
 import CommunityPage from './pages/CommunityPage.jsx'
-import UserProfilePage from './pages/UserProfilePage.jsx'
 import { OpenUserContext } from './components/userLinkContext.js'
 import Avatar from './components/Avatar.jsx'
 import Dialog from './components/Dialog.jsx'
 import NotificationBell from './components/NotificationBell.jsx'
 import { isFollowNotification, isPlanNotification } from './services/notifications.js'
 import { clearToken, getUserFromToken, isTokenExpiring, loadToken, saveToken } from './services/token.js'
-import { getMyProfile, logout, onSessionChange, refreshSession } from './services/api.js'
+import { getMyPreferences, getMyProfile, logout, onSessionChange, refreshSession } from './services/api.js'
 import './App.css'
 
 // Mesma rota usada pelo back-end ao montar o link do e-mail (PasswordResetService)
@@ -39,7 +40,7 @@ const initialRoute = getInitialRoute()
 const DIALOG_TITLES = { login: 'Entrar', signup: 'Criar nova conta' }
 
 // Texto do "Voltar" da ficha, conforme a tela de onde o filme foi aberto
-const MOVIE_BACK_LABELS = { lists: 'Voltar às listas', history: 'Voltar ao histórico', user: 'Voltar ao perfil' }
+const MOVIE_BACK_LABELS = { lists: 'Voltar às listas', history: 'Voltar ao histórico', user: 'Voltar ao perfil', profile: 'Voltar ao meu perfil' }
 
 // Texto do "Voltar" do perfil de outra pessoa, conforme a tela de onde ele foi aberto
 const USER_BACK_LABELS = {
@@ -60,18 +61,22 @@ function App() {
     const stored = loadToken()
     return Boolean(stored && getUserFromToken(stored, { allowExpired: true }) && isTokenExpiring(stored))
   })
-  const [view, setView] = useState(initialRoute.view) // 'landing' | 'forgot' | 'reset'
+  const [view, setView] = useState(initialRoute.view) // 'landing' | 'forgot' | 'support' | 'reset'
   const [dialog, setDialog] = useState(null) // null | 'login' | 'signup' (só para visitantes)
   const [signUpHint, setSignUpHint] = useState('') // título que o visitante quis abrir
   const [resetToken] = useState(initialRoute.resetToken)
   const [notice, setNotice] = useState('')
   const [landingNotice, setLandingNotice] = useState('') // aviso na vitrine, ex.: conta excluída
   const [profile, setProfile] = useState(null)
-  const [authenticatedView, setAuthenticatedView] = useState('home') // 'home' | 'profile' | 'lists' | 'movie' | 'player' | 'history' | 'plans' | 'subscription' | 'admin'
+  const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES)
+  const [profileSection, setProfileSection] = useState('public')
+  const [profileVisit, setProfileVisit] = useState(0)
+  const [authenticatedView, setAuthenticatedView] = useState('home')
   const [selectedMovieId, setSelectedMovieId] = useState(null)
   const [movieOrigin, setMovieOrigin] = useState('home') // tela para onde o "Voltar" da ficha leva
   // Avaliação/resposta a destacar ao abrir a ficha por uma notificação ({ reviewId, replyId, nonce })
   const [movieFocus, setMovieFocus] = useState(null)
+  const [movieReturn, setMovieReturn] = useState(null)
   const [playingMovie, setPlayingMovie] = useState(null) // filme aberto no player
   const [homeVisit, setHomeVisit] = useState(0) // muda a cada volta ao início, para zerar a busca
   const [plansNotice, setPlansNotice] = useState('') // aviso no topo dos planos, ex.: vindo do play
@@ -96,7 +101,7 @@ function App() {
   useEffect(() => {
     if (!userId) return
     let active = true
-    getMyProfile(token)
+    getMyProfile()
       .then((data) => {
         if (active) setProfile(data)
       })
@@ -108,6 +113,22 @@ function App() {
     }
     // Só ao entrar (ou trocar de conta): o token renovado a cada 15 minutos não muda o perfil
   }, [userId])
+
+  useEffect(() => {
+    if (!userId) return
+    let active = true
+    getMyPreferences().then((data) => {
+      if (active) setPreferences({ ...DEFAULT_PREFERENCES, ...data })
+    }).catch(() => {
+      if (active) setPreferences(DEFAULT_PREFERENCES)
+    })
+    return () => { active = false }
+  }, [userId])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = preferences.themeKey || 'classic'
+    document.documentElement.dataset.fontScale = preferences.fontScale || 'normal'
+  }, [preferences.themeKey, preferences.fontScale])
 
   useEffect(() => {
     if (!restoring) return
@@ -130,6 +151,7 @@ function App() {
         }
         setToken(null)
         setProfile(null)
+        setPreferences(DEFAULT_PREFERENCES)
         setAuthenticatedView('home')
         setView('landing')
         setLandingNotice('Sua sessão expirou. Entre de novo para continuar.')
@@ -164,6 +186,12 @@ function App() {
     setView('forgot')
   }
 
+  function openSupport() {
+    setDialog(null)
+    setView('support')
+    window.scrollTo(0, 0)
+  }
+
   function backToLanding() {
     leaveResetRoute()
     setView('landing')
@@ -173,6 +201,7 @@ function App() {
     saveToken(newToken)
     setToken(newToken)
     setProfile(null)
+    setPreferences(DEFAULT_PREFERENCES)
     setSelectedListId(null)
     setAuthenticatedView('home')
     setNotice('')
@@ -184,6 +213,7 @@ function App() {
     clearToken()
     setToken(null)
     setProfile(null)
+    setPreferences(DEFAULT_PREFERENCES)
     setAuthenticatedView('home')
     setDialog(null)
     setView('landing')
@@ -201,6 +231,7 @@ function App() {
   }
 
   function openMovie(movieId, origin = 'home', focus = null) {
+    setMovieReturn({ userId: selectedUserId, userTrail })
     setSelectedMovieId(movieId)
     setMovieOrigin(origin)
     setMovieFocus(focus)
@@ -211,14 +242,21 @@ function App() {
   function leaveMovie() {
     if (movieOrigin === 'lists') setAuthenticatedView('lists')
     else if (movieOrigin === 'history') setAuthenticatedView('history')
-    else if (movieOrigin === 'user' && selectedUserId) setAuthenticatedView('user')
+    else if (movieOrigin === 'user' && (movieReturn?.userId || selectedUserId)) {
+      if (movieReturn) {
+        setSelectedUserId(movieReturn.userId)
+        setUserTrail(movieReturn.userTrail)
+      }
+      setAuthenticatedView('user')
+    }
+    else if (movieOrigin === 'profile') setAuthenticatedView('profile')
     else goHome()
   }
 
   // Perfil de alguém: guarda a tela atual (e o perfil aberto, se for o caso) para o "Voltar"
   function openUser(userId) {
     if (authenticatedView === 'user' && userId === selectedUserId) return
-    setUserTrail((trail) => [...trail, { view: authenticatedView, userId: selectedUserId }])
+    setUserTrail((trail) => [...trail, { view: authenticatedView, userId: selectedUserId, movieId: selectedMovieId, movieOrigin, movieFocus, movieReturn }])
     setSelectedUserId(userId)
     setAuthenticatedView('user')
     window.scrollTo(0, 0)
@@ -231,7 +269,13 @@ function App() {
       goHome()
       return
     }
-    if (previous.view === 'user') setSelectedUserId(previous.userId)
+    setSelectedUserId(previous.userId)
+    if (previous.view === 'movie') {
+      setSelectedMovieId(previous.movieId)
+      setMovieOrigin(previous.movieOrigin)
+      setMovieFocus(previous.movieFocus)
+      setMovieReturn(previous.movieReturn)
+    }
     setAuthenticatedView(previous.view)
     window.scrollTo(0, 0)
   }
@@ -243,7 +287,10 @@ function App() {
   }
 
   // Minhas listas, histórico, assinatura, administração e sair ficam dentro do perfil
-  function openProfile() {
+  function openProfile(section = 'public') {
+    if (typeof section !== 'string') section = 'public'
+    setProfileSection(section)
+    setProfileVisit((value) => value + 1)
     setAuthenticatedView('profile')
     window.scrollTo(0, 0)
   }
@@ -335,10 +382,10 @@ function App() {
                   disabled={restoring}
               >
                 <span className="profile-menu-photo">
-                  <Avatar name={activeUser.name ?? ''} photoUrl={activeUser.photoUrl} size={48} />
+                  <Avatar name={activeUser.displayName || activeUser.name || ''} photoUrl={activeUser.photoUrl} fallbackColor={activeUser.avatarBackgroundColor} size={48} />
                 </span>
                 <span className="profile-menu-text">
-                  <span className="profile-menu-name">{activeUser.name}</span>
+                  <span className="profile-menu-name">{activeUser.displayName || activeUser.name}</span>
                   <span className="profile-menu-hint">
                     {activeUser.isAdmin ? 'Meu perfil · Admin' : 'Meu perfil'} <span aria-hidden="true">▸</span>
                   </span>
@@ -375,19 +422,24 @@ function App() {
             </section>
         ) : user ? (
             authenticatedView === 'profile' ? (
-                <ProfilePage
+                <ProfileWorkspace
+                    key={`own-${profileVisit}`}
                     token={token}
                     user={activeUser}
-                    onBack={goHome}
+                    targetUserId={user.id}
+                    initialSection={profileSection}
+                    viewerPreferences={preferences}
+                    onPreferencesChanged={setPreferences}
                     onProfileUpdated={setProfile}
+                    onBack={goHome}
                     onAccountDeleted={handleAccountDeleted}
                     onOpenLists={() => openFromProfile('lists')}
                     onOpenCommunity={() => openCommunity()}
-                    onOpenMyPublicProfile={() => openUser(user.id)}
                     onOpenHistory={() => openFromProfile('history')}
                     onOpenSubscription={() => openFromProfile('subscription')}
                     onOpenAdmin={() => openFromProfile('admin')}
                     onLogout={handleLogout}
+                    onOpenMovie={(id) => openMovie(id, 'profile')}
                 />
             ) : authenticatedView === 'movie' ? (
                 <MoviePage
@@ -448,15 +500,25 @@ function App() {
                     onBack={openProfile}
                 />
             ) : authenticatedView === 'user' && selectedUserId ? (
-                <UserProfilePage
+                <ProfileWorkspace
                     key={selectedUserId}
-                    userId={selectedUserId}
+                    targetUserId={selectedUserId}
                     token={token}
-                    me={activeUser}
+                    user={activeUser}
                     backLabel={userBackLabel}
+                    viewerPreferences={preferences}
+                    onPreferencesChanged={setPreferences}
+                    onProfileUpdated={setProfile}
+                    onOpenMySection={openProfile}
                     onBack={leaveUser}
+                    onOpenLists={() => openFromProfile('lists')}
+                    onOpenCommunity={() => openCommunity()}
+                    onOpenHistory={() => openFromProfile('history')}
+                    onOpenSubscription={() => openFromProfile('subscription')}
+                    onOpenAdmin={() => openFromProfile('admin')}
+                    onLogout={handleLogout}
+                    onAccountDeleted={handleAccountDeleted}
                     onOpenMovie={(movieId) => openMovie(movieId, 'user')}
-                    onOpenMyProfile={openProfile}
                 />
             ) : authenticatedView === 'admin' && activeUser.isAdmin ? (
                 <AdminPage
@@ -478,7 +540,11 @@ function App() {
                   backToLanding()
                   openLogin()
                 }}
+              onGoToSignUp={() => { backToLanding(); openSignUp() }}
+              onGoToSupport={openSupport}
             />
+        ) : view === 'support' ? (
+            <SupportPage onGoToLogin={() => { backToLanding(); openLogin() }} />
         ) : (
             <LandingPage notice={landingNotice} onSignUp={openSignUp} onLogin={() => openLogin()} />
         )}
@@ -491,6 +557,7 @@ function App() {
                       onLoggedIn={handleLoggedIn}
                       onGoToSignUp={() => openSignUp()}
                       onGoToForgotPassword={openForgotPassword}
+                      onGoToSupport={openSupport}
                   />
               ) : (
                   <SignUpPage
