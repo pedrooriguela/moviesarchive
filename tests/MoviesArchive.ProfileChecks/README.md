@@ -18,6 +18,12 @@ Com Node.js, os cenários do formulário verificam a preservação de Particular
 node --test tests/MoviesArchive.ProfileChecks/profile-options.test.mjs
 ```
 
+A galeria de fotos e capas tem verificações de arquivos, limites da API, cancelamento de carregamento e integridade das imagens incluídas:
+
+```powershell
+node --test tests/MoviesArchive.ProfileChecks/profile-media.test.mjs
+```
+
 O teste abaixo precisa dos binários locais de PostgreSQL (`initdb`, `pg_ctl` e `psql`). Cria um cluster temporário em `out/`, testa instalação nova, migração de preferências antigas e reexecução, e encerra o servidor no `finally`. Não lê a configuração da API nem acessa o banco compartilhado:
 
 ```powershell

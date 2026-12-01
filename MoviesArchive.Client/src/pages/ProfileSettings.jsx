@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
 import Dialog from '../components/Dialog.jsx'
+import ProfileMediaPicker from '../components/ProfileMediaPicker.jsx'
 import { GENRES } from '../constants/genres.js'
 import useProfileMedia from '../hooks/useProfileMedia.js'
 import { formatDate, todayIso } from '../utils/dates.js'
@@ -22,21 +23,21 @@ function ThemeSample({ theme }) {
 function EditProfile(props) {
   const { account, profile, preferences, onPreferenceChange, name, setName, displayName, setDisplayName, bio, setBio, genres, setGenre, birthDate, setBirthDate, photoPreview, coverPreview, selectedPhoto, setSelectedPhoto, selectedCover, setSelectedCover, removePhoto, setRemovePhoto, removeCover, setRemoveCover, saving, dirty, onSave, onCancel } = props
   const coverSrc = useProfileMedia(coverPreview || (removeCover ? null : profile.coverUrl))
-  function acceptImage(file, kind) {
-    const max = kind === 'photo' ? 5 * 1024 * 1024 : 512 * 1024
-    const label = kind === 'photo' ? 'foto' : 'capa'
-    if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > max)) {
-      window.alert(`A ${label} deve ser JPEG, PNG ou WebP e ter no máximo ${kind === 'photo' ? '5 MB' : '512 KB'}.`)
-      return null
+  const [mediaPicker, setMediaPicker] = useState(null)
+  function selectImage(file) {
+    if (mediaPicker === 'cover') {
+      setSelectedCover(file); setRemoveCover(false)
+    } else {
+      setSelectedPhoto(file); setRemovePhoto(false)
     }
-    return file
+    setMediaPicker(null)
   }
-  return <form className="pw-edit-grid" onSubmit={onSave}>
+  return <><form className="pw-edit-grid" onSubmit={onSave}>
     <section className="pw-panel pw-banner-editor"><div className="pw-section-heading"><h2>Capa do perfil</h2><small>JPEG, PNG ou WebP · até 512 KB</small></div>
       <div className="pw-cover-preview" style={coverSrc ? { backgroundImage: `linear-gradient(90deg,#1008,#1002),url("${coverSrc}")`, backgroundPosition: `center, ${preferences.coverPositionX ?? 50}% ${preferences.coverPositionY ?? 50}%` } : undefined}>
         {!coverSrc && <span>Prévia da capa Movies Archive</span>}
-        <label className="pw-outline-button">Alterar capa<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = acceptImage(event.target.files?.[0], 'cover'); if (file) { setSelectedCover(file); setRemoveCover(false) } }} /></label>
-        {(profile.coverUrl || selectedCover) && <button type="button" className="pw-outline-button" onClick={() => { setSelectedCover(null); setRemoveCover(true) }}>Remover capa</button>}
+        <button type="button" className="pw-outline-button" disabled={saving} onClick={() => setMediaPicker('cover')}>Alterar capa</button>
+        {(profile.coverUrl || selectedCover) && <button type="button" className="pw-outline-button" disabled={saving} onClick={() => { setSelectedCover(null); setRemoveCover(true) }}>Remover capa</button>}
       </div>
       {!removeCover && (coverPreview || profile.coverUrl) && <div className="pw-cover-position-controls">
         <label>Enquadramento horizontal <span>{preferences.coverPositionX ?? 50}%</span><input type="range" min="0" max="100" value={preferences.coverPositionX ?? 50} onChange={(event) => onPreferenceChange('coverPositionX', Number(event.target.value))} /></label>
@@ -46,8 +47,8 @@ function EditProfile(props) {
     <section className="pw-panel pw-edit-fields">
       <div className="pw-avatar-editor"><h2>Foto do perfil</h2><Avatar name={displayName || name} photoUrl={photoPreview || (removePhoto ? null : profile.photoUrl)} fallbackColor={preferences.avatarBackgroundColor} size={112} />
         <fieldset className="pw-avatar-colors"><legend>Cor quando sem foto</legend><div>{AVATAR_COLORS.map((color) => <button type="button" key={color} style={{ backgroundColor: color }} aria-label={`Escolher cor ${color}`} aria-pressed={preferences.avatarBackgroundColor === color} onClick={() => onPreferenceChange('avatarBackgroundColor', color)} />)}</div></fieldset>
-        <label className="pw-outline-button">Alterar foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = acceptImage(event.target.files?.[0], 'photo'); if (file) { setSelectedPhoto(file); setRemovePhoto(false) } }} /></label>
-        {(profile.photoUrl || selectedPhoto) && <button type="button" className="pw-text-button" onClick={() => { setSelectedPhoto(null); setRemovePhoto(true) }}>Remover foto atual</button>}
+        <button type="button" className="pw-outline-button" disabled={saving} onClick={() => setMediaPicker('photo')}>Alterar foto</button>
+        {(profile.photoUrl || selectedPhoto) && <button type="button" className="pw-text-button" disabled={saving} onClick={() => { setSelectedPhoto(null); setRemovePhoto(true) }}>Remover foto atual</button>}
       </div>
       <div className="pw-field-stack">
         <label>Nome de exibição<input maxLength={40} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder={name} /><small>{displayName.length}/40</small></label>
@@ -59,7 +60,7 @@ function EditProfile(props) {
     </section>
     <section className="pw-panel pw-live-preview"><h2>Prévia do perfil público</h2><div className="pw-mini-profile" style={{ '--profile-accent': preferences.profileAccentColor }}><Avatar name={displayName || name} photoUrl={photoPreview || (removePhoto ? null : profile.photoUrl)} fallbackColor={preferences.avatarBackgroundColor} size={62} /><div><strong>{displayName.trim() || name || 'Seu nome'}</strong><small>@{name || 'usuario'}</small><p>{bio || 'Sua biografia será exibida aqui.'}</p></div></div><p className="pw-hint">Seu e-mail permanece privado.</p></section>
     <div className="pw-form-actions"><button type="button" className="pw-outline-button" onClick={onCancel} disabled={saving}>Cancelar</button><span className="pw-unsaved-indicator" aria-live="polite">{dirty ? 'Alterações não salvas' : 'Todas as alterações estão salvas'}</span><button type="submit" className="pw-primary-button" disabled={saving || !dirty}>{saving ? 'Salvando…' : 'Salvar alterações'}</button></div>
-  </form>
+  </form>{mediaPicker && <ProfileMediaPicker kind={mediaPicker} onClose={() => setMediaPicker(null)} onSelect={selectImage} />}</>
 }
 
 function Customize({ preferences, onChange, saving, onSave, onReset, profile }) {

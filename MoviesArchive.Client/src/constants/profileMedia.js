@@ -1,0 +1,18 @@
+// Imagens locais; fontes e condições de reutilização em public/profile-media/README.md.
+export const PROFILE_COVERS = [
+  { id: 'cover-trip-to-the-moon', title: 'Viagem à Lua (1902)', src: '/profile-media/cover-trip-to-the-moon.jpg', credit: 'Georges Méliès / Breve Storia del Cinema', sourceUrl: 'https://commons.wikimedia.org/wiki/File:A_Trip_to_the_Moon_(Le_Voyage_dans_la_Lune).jpg', license: 'Domínio público — PD-old-70-expired' },
+  { id: 'cover-metropolis', title: 'Metrópolis (1927)', src: '/profile-media/cover-metropolis.jpg', credit: 'Parufamet Distribution Company', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Metropolis_(1927)_-_US_Lobby_Card.jpg', license: 'Domínio público — PD-US-expired' },
+  { id: 'cover-general', title: 'A General (1926)', src: '/profile-media/cover-general.jpg', credit: 'Buster Keaton / United Artists', sourceUrl: 'https://commons.wikimedia.org/wiki/File:The_General_01.jpg', license: 'Domínio público — conforme Wikimedia Commons' },
+  { id: 'cover-great-train-robbery', title: 'O Grande Roubo do Trem (1903)', src: '/profile-media/cover-great-train-robbery.jpg', credit: 'Edwin S. Porter / The Kobal Collection', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Great_train_robbery_still.jpg', license: 'Domínio público — PD-old-80-expired' },
+  { id: 'cover-living-dead', title: 'A Noite dos Mortos-Vivos (1968)', src: '/profile-media/cover-living-dead.jpg', credit: 'Walter Reade Organization, Inc.', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Night_Of_The_Living_Dead_trailer_screenshot.jpg', license: 'Domínio público — PD-US-no-notice' },
+  { id: 'cover-phantom-opera', title: 'O Fantasma da Ópera (1925)', src: '/profile-media/cover-phantom-opera.jpg', credit: 'Universal Pictures', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Phantomtechnicolor.jpg', license: 'Domínio público — PD-US-expired' },
+]
+
+export const PROFILE_AVATARS = [
+  { id: 'avatar-charlie-chaplin', title: 'Charlie Chaplin', src: '/profile-media/avatar-charlie-chaplin.jpg', credit: 'Strauss-Peyton Studio', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Charlie_Chaplin_portrait.jpg', license: 'Domínio público — conforme Wikimedia Commons' },
+  { id: 'avatar-buster-keaton', title: 'Buster Keaton', src: '/profile-media/avatar-buster-keaton.jpg', credit: 'Bain News Service / Library of Congress', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Busterkeaton.jpg', license: 'Domínio público — PD-Bain' },
+  { id: 'avatar-louise-brooks', title: 'Louise Brooks', src: '/profile-media/avatar-louise-brooks.jpg', credit: 'Eugene Robert Richee / Paramount Pictures', sourceUrl: 'https://commons.wikimedia.org/wiki/File:LB_1927_P703-126.jpg', license: 'Domínio público — PD-US-expired' },
+  { id: 'avatar-mary-pickford', title: 'Mary Pickford', src: '/profile-media/avatar-mary-pickford.jpg', credit: 'Theodore C. Marceau / Library of Congress', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Mary_Pickford_portrait_2.jpg', license: 'Domínio público — PD-old-70' },
+  { id: 'avatar-count-orlok', title: 'Conde Orlok — Nosferatu', src: '/profile-media/avatar-count-orlok.png', credit: 'Prana Film / F. W. Murnau', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Nosferatu_(1922)_-_Count_Orlok_Standing_In_A_Wooden_Doorway_(Greyscale)_(cropped_02).png', license: 'Domínio público — conforme Wikimedia Commons' },
+  { id: 'avatar-phantom', title: 'O Fantasma — Lon Chaney', src: '/profile-media/avatar-phantom.jpg', credit: 'Universal Pictures', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Lon_Chaney_as_The_Phantom.jpg', license: 'Domínio público — PD-US-expired' },
+]

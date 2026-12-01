@@ -29,6 +29,12 @@ Nome de usuário e nome de exibição identificam a pessoa. E-mail e data de nas
 somente aos dados da própria conta. O dono pode editar foto, capa, dados, aparência e privacidade no
 `ProfileWorkspace` e sempre conserva acesso ao próprio conteúdo.
 
+Em **Editar perfil**, **Alterar foto** e **Alterar capa** abrem uma galeria de imagens de cinema.
+O dono pode escolher uma opção pronta ou **Enviar meu arquivo**. A escolha atualiza somente a prévia;
+**Salvar alterações** grava a imagem pelos mesmos endpoints de upload, com as mesmas regras de privacidade.
+Cancelar o formulário descarta a escolha. Fotos aceitam JPEG, PNG ou WebP até 5 MB; capas, até 512 KB.
+As imagens da galeria acompanham o cliente e seus créditos estão em `public/profile-media/README.md`.
+
 ## Perfil geral e solicitações
 
 O perfil geral controla **como alguém passa a seguir a pessoa**. O acesso ao conteúdo usa cada seção.
