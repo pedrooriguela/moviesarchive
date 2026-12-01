@@ -292,6 +292,7 @@
 .pw-privacy-row > select { max-width: 260px; justify-self: end; }
 .pw-visibility-select { width: 100%; max-width: 260px; justify-self: end; }
 .pw-visibility-select select { width: 100%; }
+.pw-customize-controls { border: 0; margin: 0; padding: 0; min-width: 0; }
 .pw-privacy-legend p { line-height: 1.6; }
 .pw-privacy-control { display: grid; gap: 5px; }
 .pw-privacy-note { display: flex; gap: 12px; padding: 13px 16px; border: 1px solid var(--amber-deep); border-radius: 7px; background: color-mix(in srgb,var(--amber) 10%,var(--panel)); }

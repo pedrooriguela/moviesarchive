@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
+import Dialog from '../components/Dialog.jsx'
 import { GENRES } from '../constants/genres.js'
 import useProfileMedia from '../hooks/useProfileMedia.js'
 import { formatDate, todayIso } from '../utils/dates.js'
 import './ProfileWorkspace.css'
 
-import { THEMES, SCALES, ACCENTS, AVATAR_COLORS, getProfileState, sectionVisibilityOptions } from './profileOptions.js'
+import { THEMES, SCALES, ACCENTS, AVATAR_COLORS, getProfileState, sectionVisibilityOptions, requiresPrivateSectionChoice } from './profileOptions.js'
 
 function Toggle({ checked, onChange, label, disabled = false }) {
   return <label className="pw-toggle"><span>{label}</span><input type="checkbox" checked={Boolean(checked)} disabled={disabled} onChange={(event) => onChange(event.target.checked)} /><span className="pw-toggle-track" aria-hidden="true" /></label>
@@ -61,7 +63,8 @@ function EditProfile(props) {
 }
 
 function Customize({ preferences, onChange, saving, onSave, onReset, profile }) {
-  return <div className="pw-customize-stack">
+  return <fieldset className="pw-customize-stack pw-customize-controls" disabled={saving}>
+    <legend className="sr-only">Personalização</legend>
     <section className="pw-panel"><div className="pw-section-heading"><div><h2>Tema do site</h2><p>O tema é pessoal e muda a interface inteira neste dispositivo e na sua conta.</p></div></div>
       <div className="pw-theme-grid">{THEMES.map((theme) => <button type="button" key={theme.key} className={`pw-theme-option ${preferences.themeKey === theme.key ? 'is-selected' : ''}`} aria-pressed={preferences.themeKey === theme.key} onClick={() => onChange('themeKey', theme.key)}><span className="pw-theme-title"><i />{theme.title}</span><ThemeSample theme={theme} /><small>{theme.text}</small></button>)}</div>
     </section>
@@ -72,7 +75,7 @@ function Customize({ preferences, onChange, saving, onSave, onReset, profile }) 
       </div><div className="pw-profile-preview"><h3>Prévia do perfil público</h3><div className="pw-preview-hero" style={{ '--profile-accent': preferences.profileAccentColor }}><Avatar name={preferences.displayName || userDisplayName(profile)} photoUrl={profile.photoUrl} fallbackColor={preferences.avatarBackgroundColor} size={58} /><div><b>{preferences.displayName || userDisplayName(profile)}</b><small>Perfil público</small></div></div><div className="pw-preview-stats"><b>★ Avaliações</b><b>▤ Listas</b><b>♧ Seguidores</b></div></div></section>
     <section className="pw-panel pw-font-preview"><div><h2>Acessibilidade</h2><p>A escala de texto se aplica à aplicação inteira.</p><div className="pw-scale-grid">{SCALES.map((scale) => <button type="button" key={scale.key} className={preferences.fontScale === scale.key ? 'is-selected' : ''} aria-pressed={preferences.fontScale === scale.key} onClick={() => onChange('fontScale', scale.key)}><b>{scale.sample}</b><span>{scale.title}</span></button>)}</div></div><div className="pw-font-sample" data-font-scale={preferences.fontScale}><strong>Movies Archive</strong><p>Texto de exemplo com o tamanho selecionado.</p><button type="button">Botão de exemplo</button></div></section>
     <div className="pw-form-actions"><button type="button" className="pw-outline-button" onClick={onReset} disabled={saving}>↻ Restaurar padrões</button><button type="button" className="pw-primary-button" onClick={onSave} disabled={saving}>{saving ? 'Salvando…' : 'Salvar alterações'}</button></div>
-  </div>
+  </fieldset>
 }
 
 function userDisplayName(profile) { return profile?.displayName || profile?.name || 'Meu perfil' }
@@ -89,16 +92,44 @@ const PRIVACY_SECTIONS = [
   ['connectionsVisibility', 'Seguidores, seguindo e membro desde', 'Controla as duas abas e a data de entrada. As quantidades só são ocultadas em Particular.'],
   ['activityVisibility', 'Atividade', 'Avaliações e criação de listas recentes, respeitando também a privacidade de cada conteúdo.'],
 ]
-function Privacy({ preferences, onChange, saving, onSave, onOpenLists }) {
+function Privacy({ preferences, onChange, onChoosePrivateSection, saving, onSave, onOpenLists }) {
+  const [choosingSection, setChoosingSection] = useState(false)
+  const [selectedSection, setSelectedSection] = useState('')
   const state = getProfileState(preferences)
   const labels = { public: 'Público', private: 'Privado', particular: 'Particular' }
+  function changeMode(mode) {
+    if (mode === 'private' && requiresPrivateSectionChoice(preferences)) {
+      setSelectedSection(''); setChoosingSection(true)
+      return
+    }
+    onChange('isPrivate', mode === 'private')
+  }
+  function confirmSection(event) {
+    event.preventDefault()
+    if (!selectedSection || preferences[selectedSection] !== 'public' || saving) return
+    onChoosePrivateSection(selectedSection)
+    setChoosingSection(false)
+  }
   return <div className="pw-privacy-stack">
-    <section className="pw-panel pw-privacy-row"><div><h2>Visibilidade do perfil</h2><p>Se alguma seção estiver Privada, seguir seu perfil exige aprovação. Nos perfis Público e Particular, seguir é imediato. Ao trocar este seletor, as seções voltam ao padrão escolhido; as Particulares são preservadas.</p></div><select aria-label="Visibilidade geral do perfil" aria-describedby={state === 'particular' ? 'pw-particular-note' : undefined} value={state} disabled={saving || state === 'particular'} onChange={(event) => onChange('isPrivate', event.target.value === 'private')}><option value="public">Público</option><option value="private">Privado</option>{state === 'particular' && <option value="particular">Particular</option>}</select></section>
+    <section className="pw-panel pw-privacy-row"><div><h2>Visibilidade do perfil</h2><p>Se alguma seção estiver Privada, seguir seu perfil exige aprovação. Nos perfis Público e Particular, seguir é imediato. Ao trocar este seletor, as seções voltam ao padrão escolhido; as Particulares são preservadas.</p></div><select aria-label="Visibilidade geral do perfil" aria-describedby={state === 'particular' ? 'pw-particular-note' : undefined} value={state} disabled={saving || state === 'particular'} onChange={(event) => changeMode(event.target.value)}><option value="public">Público</option><option value="private">Privado</option>{state === 'particular' && <option value="particular">Particular</option>}</select></section>
     {state === 'particular' && <aside id="pw-particular-note" className="pw-privacy-note" role="status">Seu perfil está Particular porque todas as seções estão Particulares. Para mudar esse estado, altere a visibilidade de pelo menos uma seção para Público ou Privado.</aside>}
     <section className="pw-panel pw-privacy-legend"><h2>Quem pode ver</h2><p><strong>Público:</strong> todos os usuários logados. <strong>Privado:</strong> você e seus seguidores aprovados. <strong>Particular:</strong> somente você.</p><p>Uma seção Privada mostra “Conteúdo Privado” a quem não tem acesso. Uma seção Particular aparece vazia para outras pessoas.</p></section>
     {PRIVACY_SECTIONS.map(([field, title, description]) => <section className="pw-panel pw-privacy-row" key={field}><div><h2>{title}</h2><p>{description}</p></div><label className="pw-visibility-select"><span className="sr-only">Visibilidade: {title}</span><select aria-label={`Visibilidade: ${title}`} value={preferences[field]} disabled={saving} onChange={(event) => onChange(field, event.target.value)}>{sectionVisibilityOptions(preferences).map((level) => <option key={level} value={level}>{labels[level]}</option>)}</select></label></section>)}
     <aside className="pw-privacy-note"><strong>Listas e watchlist</strong><span>Listas que não estiverem marcadas como públicas permanecem particulares.</span><button type="button" className="pw-text-button" onClick={onOpenLists}>Abrir Minhas listas →</button></aside>
     <div className="pw-form-actions"><span /><button type="button" className="pw-primary-button" disabled={saving} onClick={onSave}>{saving ? 'Salvando…' : 'Salvar alterações'}</button></div>
+    {choosingSection && <Dialog title="Tornar perfil Privado" onClose={() => setChoosingSection(false)}>
+      <form onSubmit={confirmSection}>
+        <label htmlFor="pw-private-section">Escolha uma seção Pública para tornar Privada.</label>
+        <select id="pw-private-section" value={selectedSection} required onChange={(event) => setSelectedSection(event.target.value)}>
+          <option value="" disabled>Selecione uma seção</option>
+          {PRIVACY_SECTIONS.filter(([field]) => preferences[field] === 'public').map(([field, title]) => <option key={field} value={field}>{title}</option>)}
+        </select>
+        <div className="pw-form-actions">
+          <button type="button" className="pw-outline-button" onClick={() => setChoosingSection(false)}>Cancelar</button>
+          <button type="submit" className="pw-primary-button" disabled={!selectedSection || saving}>Confirmar</button>
+        </div>
+      </form>
+    </Dialog>}
   </div>
 }
 

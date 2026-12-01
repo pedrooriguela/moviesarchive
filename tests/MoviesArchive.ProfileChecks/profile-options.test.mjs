@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_PREFERENCES, changeVisibility, getProfileState, sectionVisibilityOptions } from '../../MoviesArchive.Client/src/pages/profileOptions.js'
+import { DEFAULT_PREFERENCES, changeVisibility, getProfileState, sectionVisibilityOptions, requiresPrivateSectionChoice, choosePrivateSection } from '../../MoviesArchive.Client/src/pages/profileOptions.js'
 
 test('manual public/private presets preserve particular sections', () => {
   const draft = { ...DEFAULT_PREFERENCES, photoVisibility: 'particular' }
@@ -61,4 +61,49 @@ test('Particular can only be exited by editing a section, preserving the other s
     assert.equal(draft.connectionsVisibility, 'particular')
     assert.equal(draft.applyPrivacyPreset, false)
   }
+})
+
+function publicHeaderOnly() {
+  return Object.fromEntries(Object.entries(DEFAULT_PREFERENCES).map(([key, value]) =>
+    [key, key.endsWith('Visibility') ? ['photoVisibility', 'coverVisibility', 'bioVisibility'].includes(key) ? 'public' : 'particular' : value]))
+}
+
+test('the limited Public profile asks for a section without changing the pending preferences', () => {
+  const current = publicHeaderOnly()
+  const original = structuredClone(current)
+  assert.equal(requiresPrivateSectionChoice(current), true)
+  assert.deepEqual(current, original)
+  assert.equal(getProfileState(current), 'public')
+  assert.equal(requiresPrivateSectionChoice(DEFAULT_PREFERENCES), false)
+  assert.equal(requiresPrivateSectionChoice(changeVisibility(DEFAULT_PREFERENCES, 'isPrivate', false)), false)
+})
+
+test('each eligible Public section can make the profile Private and persists as an explicit choice', () => {
+  for (const field of ['photoVisibility', 'coverVisibility', 'bioVisibility']) {
+    const current = publicHeaderOnly()
+    const next = choosePrivateSection(current, field)
+    assert.equal(getProfileState(next), 'private')
+    assert.equal(next.isPrivate, true)
+    assert.equal(next[field], 'private')
+    assert.equal(next.applyPrivacyPreset, false)
+    for (const key of Object.keys(current).filter(key => key.endsWith('Visibility') && key !== field)) {
+      assert.equal(next[key], current[key])
+    }
+  }
+})
+
+test('empty, unknown and non-Public selections cannot change the profile', () => {
+  const current = publicHeaderOnly()
+  for (const field of ['', 'isPrivate', 'unknown', 'reviewsVisibility']) assert.equal(choosePrivateSection(current, field), current)
+})
+
+test('a Public birthday can be chosen when its usual Private preset would be Particular', () => {
+  const current = publicHeaderOnly()
+  current.photoVisibility = current.coverVisibility = current.bioVisibility = 'particular'
+  current.birthdayVisibility = 'public'
+  assert.equal(requiresPrivateSectionChoice(current), true)
+  const next = choosePrivateSection(current, 'birthdayVisibility')
+  assert.equal(getProfileState(next), 'private')
+  assert.equal(next.birthdayVisibility, 'private')
+  assert.equal(next.applyPrivacyPreset, false)
 })

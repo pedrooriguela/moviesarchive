@@ -39,6 +39,18 @@ export function changeVisibility(current, field, value) {
   return next
 }
 
+export function requiresPrivateSectionChoice(current) {
+  return getProfileState(current) === 'public' &&
+    getProfileState(changeVisibility(current, 'isPrivate', true)) !== 'private'
+}
+
+export function choosePrivateSection(current, field) {
+  if (!requiresPrivateSectionChoice(current) || !VISIBILITY_FIELDS.includes(field) || current[field] !== 'public') return current
+  const next = changeVisibility(current, 'isPrivate', true)
+  // The explicit section choice overrides its preset and must survive the save.
+  return { ...next, [field]: 'private', isPrivate: true, profileState: 'private', applyPrivacyPreset: false }
+}
+
 const THEMES = [
   { key: 'classic', title: 'Clássico original', text: 'Bege, painéis cinza, azul e tipografia pixelada.' },
   { key: 'dark', title: 'Escuro', text: 'Grafite confortável com detalhes dourados.' },

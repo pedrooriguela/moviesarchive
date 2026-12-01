@@ -9,7 +9,7 @@ import { authFetch, getMyPreferences, getMyProfile, removeMyProfileCover, remove
 import { acceptFollowRequest, blockUser, declineFollowRequest, getUserProfile, removeFollower, unblockUser } from '../services/social.js'
 import { todayIso } from '../utils/dates.js'
 import PublicProfileContent, { ListDetail } from './PublicProfileContent.jsx'
-import { DEFAULT_PREFERENCES, THEMES, SCALES, NAV, PAGE_COPY, changeVisibility, getProfileState } from './profileOptions.js'
+import { DEFAULT_PREFERENCES, THEMES, SCALES, NAV, PAGE_COPY, changeVisibility, getProfileState, choosePrivateSection } from './profileOptions.js'
 import { EditProfile, Customize, Privacy, Account } from './ProfileSettings.jsx'
 import './ProfileWorkspace.css'
 
@@ -98,6 +98,7 @@ export default function ProfileWorkspace({ token, user, targetUserId, initialSec
   const sidePreferences = viewerPreferences || DEFAULT_PREFERENCES
   function navigate(nextSection) { setError(''); setNotice(''); if (!isOwner) { onOpenMySection?.(nextSection); return }; setSection(nextSection) }
   function changePref(field, value) { setPreferences((current) => changeVisibility(current, field, value)) }
+  function selectPrivateSection(field) { setPreferences((current) => choosePrivateSection(current, field)) }
   function setGenre(value) { setGenres((current) => current.includes(value) ? current.filter((genre) => genre !== value) : current.length < 6 ? [...current, value] : current) }
   const refreshProfile = useCallback(async () => {
     setProfile(null); setListDetails(null); setLoading(true)
@@ -196,7 +197,7 @@ export default function ProfileWorkspace({ token, user, targetUserId, initialSec
         <header className="pw-page-header"><span aria-hidden="true">{section === 'edit' ? '✎' : section === 'customize' ? '◉' : section === 'privacy' ? '▣' : '⚙'}</span><div><h1>{pageTitle?.[0]}</h1><p>{pageTitle?.[1]}</p></div></header>
         {section === 'edit' && <EditProfile account={account} profile={{ ...profile, photoUrl: account?.photoUrl || profile.photoUrl, coverUrl: account?.coverUrl || profile.coverUrl }} preferences={preferences} onPreferenceChange={changePref} name={name} setName={setName} displayName={displayName} setDisplayName={setDisplayName} bio={bio} setBio={setBio} genres={genres} setGenre={setGenre} birthDate={birthDate} setBirthDate={setBirthDate} photoPreview={photoPreview} coverPreview={coverPreview} selectedPhoto={selectedPhoto} setSelectedPhoto={setSelectedPhoto} selectedCover={selectedCover} setSelectedCover={setSelectedCover} removePhoto={removePhoto} setRemovePhoto={setRemovePhoto} removeCover={removeCover} setRemoveCover={setRemoveCover} saving={saving} dirty={hasUnsavedChanges} onSave={saveProfile} onCancel={cancelEdit} />}
         {section === 'customize' && <Customize preferences={preferences} onChange={changePref} saving={saving} onSave={() => persistPreferences(preferences)} onReset={() => setPreferences((current) => ({ ...current, themeKey: 'classic', fontScale: 'normal', profileAccentColor: '#D62728', showListCovers: true, showWatchlistPreview: true }))} profile={profile} />}
-        {section === 'privacy' && <Privacy preferences={preferences} onChange={changePref} saving={saving} onSave={() => persistPreferences(preferences)} onOpenLists={onOpenLists} />}
+        {section === 'privacy' && <Privacy preferences={preferences} onChange={changePref} onChoosePrivateSection={selectPrivateSection} saving={saving} onSave={() => persistPreferences(preferences)} onOpenLists={onOpenLists} />}
         {section === 'account' && <Account account={account} isAdmin={user?.isAdmin} onOpenEdit={() => navigate('edit')} onOpenLists={onOpenLists} onOpenHistory={onOpenHistory} onOpenUsers={onOpenCommunity} onOpenSubscription={onOpenSubscription} onOpenAdmin={onOpenAdmin} onLogout={onLogout} onDelete={() => setDeleteOpen(true)} />}
       </>}
     </main>

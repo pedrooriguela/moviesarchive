@@ -176,6 +176,8 @@ Uma seção Privada torna o perfil geral Privado. Sem seções Privadas e com al
 
 O estado geral Particular é calculado pelas visibilidades já armazenadas; este ajuste não exige nova coluna nem nova migração no banco. `IsPrivate` continua indicando somente a necessidade de aprovação para seguir, enquanto `profileState` nas preferências distingue os três estados gerais.
 
+Se a troca para Privado não produzir nenhuma seção Privada com os padrões disponíveis, a tela pede: “Escolha uma seção Pública para tornar Privada.” Só seções atualmente Públicas aparecem na escolha. Cancelar mantém o formulário como estava; confirmar altera o rascunho, que será gravado em **Salvar alterações**. Durante o salvamento da Personalização, seus controles ficam temporariamente desabilitados.
+
 Listas e watchlist também precisam estar marcadas individualmente como públicas para serem vistas por terceiros; o controle da seção não torna uma lista privada pública. A watchlist pública entra no contador de listas públicas quando sua visibilidade permite exibir a contagem. “Exibir capas nas listas” e “Mostrar prévia da watchlist” são opções de aparência e não concedem acesso ao conteúdo.
 
 Os atalhos laterais de tema e tamanho do texto salvam apenas a opção escolhida. Alterações de privacidade ainda não salvas permanecem no formulário até clicar em **Salvar alterações**; os atalhos não as gravam nem as descartam.
