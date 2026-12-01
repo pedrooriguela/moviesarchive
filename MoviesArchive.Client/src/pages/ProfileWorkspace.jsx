@@ -9,11 +9,11 @@ import { authFetch, getMyPreferences, getMyProfile, removeMyProfileCover, remove
 import { acceptFollowRequest, blockUser, declineFollowRequest, getUserProfile, removeFollower, unblockUser } from '../services/social.js'
 import { todayIso } from '../utils/dates.js'
 import PublicProfileContent, { ListDetail } from './PublicProfileContent.jsx'
-import { DEFAULT_PREFERENCES, THEMES, SCALES, NAV, PAGE_COPY, changeVisibility } from './profileOptions.js'
+import { DEFAULT_PREFERENCES, THEMES, SCALES, NAV, PAGE_COPY, changeVisibility, getProfileState } from './profileOptions.js'
 import { EditProfile, Customize, Privacy, Account } from './ProfileSettings.jsx'
 import './ProfileWorkspace.css'
 
-function ProfileHeader({ profile, isOwner, onEdit, onRefresh, token, busy, onAction }) {
+function ProfileHeader({ profile, profileState, isOwner, onEdit, onRefresh, token, busy, onAction }) {
   const coverSrc = useProfileMedia(profile.coverUrl)
   const counters = [['reviewCount', 'Avaliações'], ['listCount', 'Listas públicas'], ['watchlistCount', 'Na watchlist'], ['followersCount', 'Seguidores'], ['followingCount', 'Seguindo']]
   return <section className="pw-public-hero" style={{ '--profile-accent': profile.profileAccentColor || '#D62728', '--profile-cover-x': `${profile.coverPositionX ?? 50}%`, '--profile-cover-y': `${profile.coverPositionY ?? 50}%`, ...(coverSrc ? { '--profile-cover': `url("${coverSrc}")` } : {}) }}>
@@ -22,7 +22,7 @@ function ProfileHeader({ profile, isOwner, onEdit, onRefresh, token, busy, onAct
       <Avatar name={profile.displayName || profile.name} photoUrl={profile.photoUrl} fallbackColor={profile.avatarBackgroundColor} size={120} />
       <div className="pw-hero-copy">
         <div className="pw-name-line"><h2>{profile.displayName || profile.name}</h2><span>@{profile.name}</span>{profile.joinedAt && <span className="pw-member-chip">Membro desde {new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric' }).format(new Date(profile.joinedAt))}</span>}</div>
-        {profile.isPrivate && <span className="badge badge-private">Perfil privado</span>}{profile.followsMe && <span className="badge">Segue você</span>}
+        {isOwner && profileState === 'particular' ? <span className="badge">Perfil particular</span> : profile.isPrivate && <span className="badge badge-private">Perfil privado</span>}{profile.followsMe && <span className="badge">Segue você</span>}
         {profile.bio && <p>{profile.bio}</p>}{profile.birthday && <small>Aniversário: {profile.birthday}</small>}
         {profile.favoriteGenres?.length > 0 && <div className="pw-genre-row"><strong>Gêneros favoritos</strong><div>{profile.favoriteGenres.map((genre) => <span key={genre}>{GENRES.find((item) => item.value === genre)?.label || genre}</span>)}</div></div>}
       </div>
@@ -186,7 +186,7 @@ export default function ProfileWorkspace({ token, user, targetUserId, initialSec
     <main className="pw-main">
       {(error || notice) && <div className={`pw-alert ${error ? 'is-error' : 'is-success'}`} role={error ? 'alert' : 'status'}>{error || notice}</div>}
       {loading ? <div className="pw-panel" role="status">Carregando perfil…</div> : !profile ? <div className="pw-panel" role="alert"><p>Não foi possível carregar este perfil.</p><button type="button" className="pw-outline-button" disabled={busy} onClick={() => runAction(async () => {})}>Tentar novamente</button></div> : section === 'public' ? <>
-        <ProfileHeader profile={profile} isOwner={isOwner} onEdit={() => navigate('edit')} onRefresh={() => runAction(async () => {})} token={token} busy={busy} onAction={runAction} />
+        <ProfileHeader profile={profile} profileState={getProfileState(viewerPreferences || preferences)} isOwner={isOwner} onEdit={() => navigate('edit')} onRefresh={() => runAction(async () => {})} token={token} busy={busy} onAction={runAction} />
         {profile.blockedByMe ? <section className="pw-panel"><p>Você bloqueou {profile.name}. Vocês não podem se seguir nem ver as avaliações e respostas um do outro.</p><button type="button" className="pw-outline-button" disabled={busy} onClick={() => runAction(() => unblockUser(profileId, token))}>Desbloquear</button></section> : <>
           {!isOwner && profile.hasRequestedToFollowMe && <section className="pw-panel pw-request"><p>{profile.name} pediu para seguir você.</p><div className="pw-social-actions"><button type="button" className="pw-primary-button" disabled={busy} onClick={() => runAction(() => acceptFollowRequest(profileId, token))}>Aprovar</button><button type="button" className="pw-outline-button" disabled={busy} onClick={() => runAction(() => declineFollowRequest(profileId, token))}>Recusar</button></div></section>}
           <PublicProfileContent key={`${profileId}-${contentVersion}`} profile={profile} token={token} user={user} isOwner={isOwner} onOpenMovie={onOpenMovie} onOpenList={openList} />

@@ -112,8 +112,13 @@ public static class SocialChecks
         fixture.Follows.Clear();
         fixture.Follows.Add(new UserFollow(visitor.Id, owner.Id, false));
         await service.SetPrivacyAsync(owner.Id, true);
-        check(!owner.IsPrivate && fixture.Follows.Single().IsAccepted,
-            "Tudo Particular mantém classificação Pública e processa pendentes mesmo se a troca solicitou Privado.");
+        check(!owner.IsPrivate && ProfilePrivacyPolicy.GetState(owner) == "particular" && fixture.Follows.Single().IsAccepted,
+            "Tudo Particular mantém estado Particular e processa pendentes sem exigir aprovação.");
+        fixture.Follows.Clear();
+        state = await service.FollowAsync(visitor.Id, owner.Id);
+        check(state.FollowStatus == FollowStatus.Following && state.FollowersCount == null &&
+            (await service.GetProfileAsync(visitor.Id, owner.Id)).SectionAccess.Values.All(access => access == "empty"),
+            "Seguir perfil Particular é imediato, mas não libera seções nem contadores.");
 
         await RepositorySqlChecks(check);
     }

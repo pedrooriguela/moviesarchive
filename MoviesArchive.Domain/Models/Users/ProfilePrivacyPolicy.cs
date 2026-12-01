@@ -29,7 +29,12 @@ public static class ProfilePrivacyPolicy
         Synchronize(user);
     }
 
-    // Automatic classification preserves the remaining section choices.
+    public static string GetState(User user) =>
+        Sections.Any(section => section.Read(user) == ProfileVisibility.Private) ? ProfileVisibility.Private :
+        Sections.All(section => section.Read(user) == ProfileVisibility.Particular) ? ProfileVisibility.Particular :
+        ProfileVisibility.Public;
+
+    // Particular permite seguir imediatamente, sem liberar suas seções para terceiros.
     public static void Synchronize(User user) =>
-        user.IsPrivate = Sections.Any(section => section.Read(user) == ProfileVisibility.Private);
+        user.IsPrivate = GetState(user) == ProfileVisibility.Private;
 }

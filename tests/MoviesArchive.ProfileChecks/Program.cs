@@ -55,10 +55,18 @@ ProfilePrivacyPolicy.Synchronize(user);
 Check(!user.IsPrivate, "Removing the last private section makes the profile public.");
 foreach (var section in ProfilePrivacyPolicy.Sections) section.Write(user, "particular");
 ProfilePrivacyPolicy.Synchronize(user);
-Check(!user.IsPrivate, "All-Particular exception classifies the profile as public.");
+Check(!user.IsPrivate && ProfilePrivacyPolicy.GetState(user) == "particular", "All-Particular classifies as Particular with immediate follow.");
 ProfilePrivacyPolicy.ApplyPreset(user, true);
-Check(!user.IsPrivate && ProfilePrivacyPolicy.Sections.All(s => s.Read(user) == "particular"),
+Check(!user.IsPrivate && ProfilePrivacyPolicy.GetState(user) == "particular" && ProfilePrivacyPolicy.Sections.All(s => s.Read(user) == "particular"),
     "Manual private preset cannot reopen an all-Particular profile.");
+user.ReviewsVisibility = "private";
+ProfilePrivacyPolicy.Synchronize(user);
+Check(user.IsPrivate && ProfilePrivacyPolicy.GetState(user) == "private" && user.ListsVisibility == "particular",
+    "Changing one Particular section to Private exits Particular without resetting the others.");
+user.ReviewsVisibility = "public";
+ProfilePrivacyPolicy.Synchronize(user);
+Check(!user.IsPrivate && ProfilePrivacyPolicy.GetState(user) == "public" && user.ListsVisibility == "particular",
+    "Changing the only non-Particular section to Public classifies the profile as Public.");
 
 foreach (var methodName in new[] { "GetProfilePhotoAsync", "GetProfileCoverAsync" })
 {

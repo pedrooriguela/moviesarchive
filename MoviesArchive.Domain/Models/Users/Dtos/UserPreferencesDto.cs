@@ -31,6 +31,7 @@ public class UserPreferencesDto
     public string ProfileAccentColor { get; set; } = "#D62728";
 
     public bool IsPrivate { get; set; } = true;
+    public string ProfileState { get; init; } = "private";
     public bool ApplyPrivacyPreset { get; set; }
     public string PhotoVisibility { get; set; } = ProfileVisibility.Public;
     public string CoverVisibility { get; set; } = ProfileVisibility.Public;

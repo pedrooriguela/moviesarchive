@@ -82,6 +82,7 @@ public sealed class ProfilePreferencesRepository(MoviesArchiveDbContext db) : IP
         AvatarBackgroundColor = user.AvatarBackgroundColor, CoverPositionX = user.CoverPositionX,
         CoverPositionY = user.CoverPositionY, ThemeKey = user.ThemeKey, FontScale = user.FontScale,
         ProfileAccentColor = user.ProfileAccentColor, IsPrivate = user.IsPrivate,
+        ProfileState = ProfilePrivacyPolicy.GetState(user),
         ShowListCovers = user.ShowListCovers, ShowWatchlistPreview = user.ShowWatchlistPreview,
         PhotoVisibility = user.PhotoVisibility, CoverVisibility = user.CoverVisibility,
         BioVisibility = user.BioVisibility, GenresVisibility = user.GenresVisibility,

@@ -35,7 +35,8 @@ O perfil geral controla **como alguém passa a seguir a pessoa**. O acesso ao co
 Por exemplo, uma biografia Pública continua visível mesmo quando o perfil geral é Privado.
 
 - Qualquer seção Privada classifica o perfil geral como **Privado**, exigindo pedido para novos seguidores.
-- Sem seções Privadas, o perfil é **Público** e seguir é imediato. Se tudo estiver Particular, continua Público.
+- Sem seções Privadas e com alguma Pública, o perfil é **Público** e seguir é imediato. Seus seletores individuais permitem somente Público ou Particular.
+- Se tudo estiver Particular, o perfil geral é **Particular**. Seguir é imediato, sem liberar conteúdo ou contadores. O seletor geral fica desabilitado com uma observação ao dono; só alterar uma seção para Público ou Privado permite sair desse estado, preservando as demais.
 - Alterar uma seção pode mudar essa classificação automaticamente, preservando as outras escolhas.
 - Trocar o perfil geral manualmente aplica o padrão do modo escolhido às seções que não estão Particulares.
   No modo Público, elas ficam Públicas; no modo Privado, seguem a tabela de padrões acima.

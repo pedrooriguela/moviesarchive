@@ -4,7 +4,7 @@ import useProfileMedia from '../hooks/useProfileMedia.js'
 import { formatDate, todayIso } from '../utils/dates.js'
 import './ProfileWorkspace.css'
 
-import { THEMES, SCALES, ACCENTS, AVATAR_COLORS } from './profileOptions.js'
+import { THEMES, SCALES, ACCENTS, AVATAR_COLORS, getProfileState, sectionVisibilityOptions } from './profileOptions.js'
 
 function Toggle({ checked, onChange, label, disabled = false }) {
   return <label className="pw-toggle"><span>{label}</span><input type="checkbox" checked={Boolean(checked)} disabled={disabled} onChange={(event) => onChange(event.target.checked)} /><span className="pw-toggle-track" aria-hidden="true" /></label>
@@ -90,10 +90,13 @@ const PRIVACY_SECTIONS = [
   ['activityVisibility', 'Atividade', 'Avaliações e criação de listas recentes, respeitando também a privacidade de cada conteúdo.'],
 ]
 function Privacy({ preferences, onChange, saving, onSave, onOpenLists }) {
+  const state = getProfileState(preferences)
+  const labels = { public: 'Público', private: 'Privado', particular: 'Particular' }
   return <div className="pw-privacy-stack">
-    <section className="pw-panel pw-privacy-row"><div><h2>Visibilidade do perfil</h2><p>Se alguma seção estiver Privada, seguir seu perfil exige aprovação. Ao trocar este seletor, as seções voltam ao padrão escolhido; as Particulares são preservadas.</p></div><select aria-label="Visibilidade geral do perfil" value={preferences.isPrivate ? 'private' : 'public'} disabled={saving} onChange={(event) => onChange('isPrivate', event.target.value === 'private')}><option value="public">Público</option><option value="private">Privado</option></select></section>
+    <section className="pw-panel pw-privacy-row"><div><h2>Visibilidade do perfil</h2><p>Se alguma seção estiver Privada, seguir seu perfil exige aprovação. Nos perfis Público e Particular, seguir é imediato. Ao trocar este seletor, as seções voltam ao padrão escolhido; as Particulares são preservadas.</p></div><select aria-label="Visibilidade geral do perfil" aria-describedby={state === 'particular' ? 'pw-particular-note' : undefined} value={state} disabled={saving || state === 'particular'} onChange={(event) => onChange('isPrivate', event.target.value === 'private')}><option value="public">Público</option><option value="private">Privado</option>{state === 'particular' && <option value="particular">Particular</option>}</select></section>
+    {state === 'particular' && <aside id="pw-particular-note" className="pw-privacy-note" role="status">Seu perfil está Particular porque todas as seções estão Particulares. Para mudar esse estado, altere a visibilidade de pelo menos uma seção para Público ou Privado.</aside>}
     <section className="pw-panel pw-privacy-legend"><h2>Quem pode ver</h2><p><strong>Público:</strong> todos os usuários logados. <strong>Privado:</strong> você e seus seguidores aprovados. <strong>Particular:</strong> somente você.</p><p>Uma seção Privada mostra “Conteúdo Privado” a quem não tem acesso. Uma seção Particular aparece vazia para outras pessoas.</p></section>
-    {PRIVACY_SECTIONS.map(([field, title, description]) => <section className="pw-panel pw-privacy-row" key={field}><div><h2>{title}</h2><p>{description}</p></div><label className="pw-visibility-select"><span className="sr-only">Visibilidade: {title}</span><select aria-label={`Visibilidade: ${title}`} value={preferences[field]} disabled={saving} onChange={(event) => onChange(field, event.target.value)}><option value="public">Público</option><option value="private">Privado</option><option value="particular">Particular</option></select></label></section>)}
+    {PRIVACY_SECTIONS.map(([field, title, description]) => <section className="pw-panel pw-privacy-row" key={field}><div><h2>{title}</h2><p>{description}</p></div><label className="pw-visibility-select"><span className="sr-only">Visibilidade: {title}</span><select aria-label={`Visibilidade: ${title}`} value={preferences[field]} disabled={saving} onChange={(event) => onChange(field, event.target.value)}>{sectionVisibilityOptions(preferences).map((level) => <option key={level} value={level}>{labels[level]}</option>)}</select></label></section>)}
     <aside className="pw-privacy-note"><strong>Listas e watchlist</strong><span>Listas que não estiverem marcadas como públicas permanecem particulares.</span><button type="button" className="pw-text-button" onClick={onOpenLists}>Abrir Minhas listas →</button></aside>
     <div className="pw-form-actions"><span /><button type="button" className="pw-primary-button" disabled={saving} onClick={onSave}>{saving ? 'Salvando…' : 'Salvar alterações'}</button></div>
   </div>

@@ -9,7 +9,21 @@ export const DEFAULT_PREFERENCES = {
 }
 
 const VISIBILITY_FIELDS = Object.keys(DEFAULT_PREFERENCES).filter((key) => key.endsWith('Visibility'))
+export function getProfileState(preferences) {
+  const levels = VISIBILITY_FIELDS.map((key) => preferences[key] ?? DEFAULT_PREFERENCES[key])
+  if (levels.includes('private')) return 'private'
+  return levels.every((level) => level === 'particular') ? 'particular' : 'public'
+}
+
+export function sectionVisibilityOptions(preferences) {
+  return getProfileState(preferences) === 'public'
+    ? ['public', 'particular'] : ['public', 'private', 'particular']
+}
+
 export function changeVisibility(current, field, value) {
+  const state = getProfileState(current)
+  if (field === 'isPrivate' && state === 'particular') return current
+  if (VISIBILITY_FIELDS.includes(field) && !sectionVisibilityOptions(current).includes(value)) return current
   const next = { ...current, [field]: value }
   if (field === 'isPrivate') {
     for (const key of VISIBILITY_FIELDS) {
@@ -20,7 +34,8 @@ export function changeVisibility(current, field, value) {
     // A section edited after the general preset must retain that later choice.
     next.applyPrivacyPreset = false
   }
-  next.isPrivate = VISIBILITY_FIELDS.some((key) => next[key] === 'private')
+  next.profileState = getProfileState(next)
+  next.isPrivate = next.profileState === 'private'
   return next
 }
 
