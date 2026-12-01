@@ -73,8 +73,9 @@ controla sua exibição no perfil. Bloqueios e classificação indicativa també
 ## Comunidade e bloqueios
 
 A Comunidade tem abas separadas: **Encontrar pessoas**, **Seguindo**, **Seguidores**, **Pedidos** e
-**Bloqueados**. A busca só consulta depois de digitar um nome. Pessoas bloqueadas aparecem apenas na aba
-de bloqueados, fora da busca e das demais relações.
+**Bloqueados**. Encontrar pessoas lista os perfis cadastrados em ordem alfabética, com paginação, mesmo
+sem preencher a busca. Digitar um nome filtra essa lista. O próprio usuário e contas removidas ficam
+fora das sugestões. Pessoas bloqueadas aparecem apenas na aba de bloqueados, fora da busca e das demais relações.
 
 | Situação | Resultado |
 |---|---|
@@ -110,7 +111,7 @@ Não existe uma segunda implementação de seguidores para o perfil personalizad
 
 | Rota | Resultado |
 |---|---|
-| `GET api/users/search?q=` | Busca por nome de usuário |
+| `GET api/users/search?q=` | Perfis paginados; `q` filtra por nome de usuário e pode ficar vazio |
 | `GET api/users/{id}/profile` | Cabeçalho, contadores permitidos, relação com o visitante e `sectionAccess` |
 | `GET api/users/{id}/reviews` | Avaliações permitidas, paginadas |
 | `GET api/users/{id}/lists` | Listas autorizadas; inclui watchlist quando permitida |

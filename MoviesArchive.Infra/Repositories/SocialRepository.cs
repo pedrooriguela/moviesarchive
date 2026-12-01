@@ -43,22 +43,29 @@ public class SocialRepository : ISocialRepository
 
     public async Task<(List<User> Items, int TotalCount)> SearchAsync(Guid viewerId, string query, int page, int pageSize)
     {
-        var pattern = $"%{EscapeLike(query)}%";
-        var prefix = $"{EscapeLike(query)}%";
-
         var users = ActiveUsers
             .Where(user => user.Id != viewerId)
-            .Where(user => EF.Functions.ILike(user.Name, pattern, "\\"))
             .Where(user => !_dbContext.UserBlocks.Any(block =>
                 (block.BlockerId == viewerId && block.BlockedId == user.Id) ||
                 (block.BlockerId == user.Id && block.BlockedId == viewerId)));
 
+        IOrderedQueryable<User> ordered;
+        if (query.Length > 0)
+        {
+            var pattern = $"%{EscapeLike(query)}%";
+            var prefix = $"{EscapeLike(query)}%";
+            users = users.Where(user => EF.Functions.ILike(user.Name, pattern, "\\"));
+            // Quem começa com o texto buscado vem antes; depois, ordem alfabética.
+            ordered = users.OrderByDescending(user => EF.Functions.ILike(user.Name, prefix, "\\"))
+                .ThenBy(user => user.Name).ThenBy(user => user.Id);
+        }
+        else
+        {
+            ordered = users.OrderBy(user => user.Name).ThenBy(user => user.Id);
+        }
+
         var totalCount = await users.CountAsync();
-        // Quem começa com o texto buscado vem antes; depois, ordem alfabética
-        var items = await users
-            .OrderByDescending(user => EF.Functions.ILike(user.Name, prefix, "\\"))
-            .ThenBy(user => user.Name)
-            .ThenBy(user => user.Id)
+        var items = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();

@@ -120,7 +120,47 @@ public static class SocialChecks
             (await service.GetProfileAsync(visitor.Id, owner.Id)).SectionAccess.Values.All(access => access == "empty"),
             "Seguir perfil Particular é imediato, mas não libera seções nem contadores.");
 
+        await DiscoveryChecks(check);
         await RepositorySqlChecks(check);
+    }
+
+    private static async Task DiscoveryChecks(Action<bool, string> check)
+    {
+        var visitor = new User("visitor", "visitor@example.invalid");
+        var publicPhoto = new User("public-photo", "public@example.invalid") { PhotoData = [1] };
+        var privatePhoto = new User("private-photo", "private@example.invalid")
+            { PhotoData = [1], PhotoVisibility = ProfileVisibility.Private };
+        var particularPhoto = new User("particular-photo", "particular@example.invalid")
+            { PhotoData = [1], PhotoVisibility = ProfileVisibility.Particular };
+        var fixture = new Fixture(visitor, publicPhoto, privatePhoto, particularPhoto)
+        {
+            SearchResult = ([publicPhoto, privatePhoto, particularPhoto], 143),
+        };
+
+        var suggestions = await fixture.Service.SearchAsync(visitor.Id, null, 0, 99);
+        check(fixture.SearchRequests.Single() == (visitor.Id, string.Empty, 1, 50) &&
+            suggestions.Page == 1 && suggestions.PageSize == 50 && suggestions.TotalCount == 143 &&
+            suggestions.TotalPages == 3 && suggestions.Items.Select(person => person.Id)
+                .SequenceEqual(new[] { publicPhoto.Id, privatePhoto.Id, particularPhoto.Id }),
+            "Busca sem texto consulta sugestões do repositório, preserva os perfis e limita a paginação.");
+        check(suggestions.Items[0].PhotoUrl != null && suggestions.Items[1].PhotoUrl == null &&
+            suggestions.Items[2].PhotoUrl == null,
+            "Sugestões respeitam fotos Públicas, Privadas e Particulares para quem não segue.");
+
+        await fixture.Service.SearchAsync(visitor.Id, " \t ", 2, 10);
+        check(fixture.SearchRequests.Last() == (visitor.Id, string.Empty, 2, 10),
+            "Busca com espaços também lista sugestões e permite carregar outra página.");
+
+        fixture.Follows.Add(new UserFollow(visitor.Id, privatePhoto.Id, true));
+        fixture.Follows.Add(new UserFollow(visitor.Id, particularPhoto.Id, true));
+        suggestions = await fixture.Service.SearchAsync(visitor.Id, string.Empty, 1, 20);
+        check(suggestions.Items[1].PhotoUrl != null && suggestions.Items[1].FollowStatus == FollowStatus.Following &&
+            suggestions.Items[2].PhotoUrl == null,
+            "Sugestões liberam foto Privada para aprovado, mantendo foto Particular oculta.");
+
+        await fixture.Service.SearchAsync(visitor.Id, "  photo  ", 1, 20);
+        check(fixture.SearchRequests.Last().Query == "photo",
+            "Digitar nome continua encaminhando o filtro normalizado à busca.");
     }
 
     private static async Task ExpectError(Func<Task> action, SocialErrorKind kind, string code,
@@ -161,6 +201,30 @@ public static class SocialChecks
         await social.GetActivityAsync(ownerId, false, true, true, false, 1, 10);
         check(capture.Commands.Any(sql => sql.Contains("UNION ALL") && sql.Contains("\"IsPublic\"")),
             "Consulta de atividade combina avaliações e listas públicas com paginação traduzida pelo banco.");
+
+        capture.Commands.Clear();
+        capture.Parameters.Clear();
+        await social.SearchAsync(viewer.UserId!.Value, string.Empty, 3, 10);
+        check(capture.Commands.Count == 2 && capture.Commands.All(sql =>
+            sql.Contains(ReservedUserNames.Removed) && sql.Contains("\"Id\" <>") &&
+            sql.Contains("NOT EXISTS") && sql.Contains("\"UserBlocks\"") &&
+            sql.Contains("\"BlockerId\"") && sql.Contains("\"BlockedId\"") && sql.Contains(" OR ")),
+            "Contagem e página de sugestões excluem conta removida, próprio usuário e bloqueios nos dois sentidos.");
+        var suggestionSql = capture.Commands.Last();
+        check(!capture.Commands.Any(sql => sql.Contains("ILIKE")) &&
+            System.Text.RegularExpressions.Regex.IsMatch(suggestionSql,
+                """ORDER BY (?<alias>\w+)\."Name", \k<alias>\."Id"(?:\s|$)""") &&
+            suggestionSql.Contains("LIMIT") && suggestionSql.Contains("OFFSET") &&
+            capture.Parameters.Last().Contains(10) && capture.Parameters.Last().Contains(20),
+            "Sugestões sem filtro usam ordem estável por nome e Id e paginação no banco.");
+
+        capture.Commands.Clear();
+        capture.Parameters.Clear();
+        await social.SearchAsync(viewer.UserId.Value, @"a%_\", 1, 10);
+        var searchPatterns = capture.Parameters.SelectMany(values => values).OfType<string>().ToList();
+        check(capture.Commands.All(sql => sql.Contains("ILIKE") && sql.Contains("ESCAPE")) &&
+            searchPatterns.Contains(@"%a\%\_\\%") && searchPatterns.Contains(@"a\%\_\\%"),
+            "Busca por nome conserva comparação sem diferenciar caixa e trata %, _ e barra como texto.");
     }
 
     public class StubProxy : DispatchProxy
@@ -184,6 +248,8 @@ public static class SocialChecks
         public List<NotificationType> Notifications { get; } = [];
         public int ReviewReads { get; private set; }
         public (bool Reviews, bool Lists, bool Watchlist) ActivitySources { get; private set; }
+        public (List<User> Items, int TotalCount) SearchResult { get; init; } = ([], 0);
+        public List<(Guid ViewerId, string Query, int Page, int PageSize)> SearchRequests { get; } = [];
         public SocialService Service { get; }
 
         public Fixture(params User[] users)
@@ -195,6 +261,7 @@ public static class SocialChecks
             var social = Proxy<ISocialRepository>((method, args) => method.Name switch
             {
                 nameof(ISocialRepository.GetActiveUserAsync) => Task.FromResult(Users.Find(user => user.Id == (Guid)args[0]! && !user.IsRemoved)),
+                nameof(ISocialRepository.SearchAsync) => Search(args),
                 nameof(ISocialRepository.GetFollowAsync) => Task.FromResult(Follows.Find(f => f.FollowerId == (Guid)args[0]! && f.FollowingId == (Guid)args[1]!)),
                 nameof(ISocialRepository.HasBlockedAsync) => Task.FromResult(Blocks.Contains(((Guid)args[0]!, (Guid)args[1]!))),
                 nameof(ISocialRepository.IsBlockedEitherWayAsync) => Task.FromResult(Blocks.Contains(((Guid)args[0]!, (Guid)args[1]!)) || Blocks.Contains(((Guid)args[1]!, (Guid)args[0]!))),
@@ -221,6 +288,12 @@ public static class SocialChecks
                 return Task.CompletedTask;
             });
             Service = new SocialService(social, interactions, notifications, NullLogger<SocialService>.Instance);
+        }
+
+        private Task<(List<User>, int)> Search(object?[] args)
+        {
+            SearchRequests.Add(((Guid)args[0]!, (string)args[1]!, (int)args[2]!, (int)args[3]!));
+            return Task.FromResult(SearchResult);
         }
 
         private Task<(List<ProfileReviewRow>, int)> ReadReviews(Guid ownerId)
@@ -267,10 +340,12 @@ public static class SocialChecks
     private sealed class CaptureCommands : DbCommandInterceptor
     {
         public List<string> Commands { get; } = [];
+        public List<object?[]> Parameters { get; } = [];
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
             CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
             Commands.Add(command.CommandText);
+            Parameters.Add(command.Parameters.Cast<DbParameter>().Select(parameter => parameter.Value).ToArray());
             var table = new DataTable();
             if (command.CommandText.TrimStart().StartsWith("SELECT count(", StringComparison.OrdinalIgnoreCase))
             {

@@ -43,8 +43,6 @@ public class SocialService : ISocialService
     {
         (page, pageSize) = Paging(page, pageSize);
         var text = query?.Trim() ?? string.Empty;
-        if (text.Length == 0)
-            return Paged(new List<UserSummaryDto>(), 0, page, pageSize);
         if (text.Length > MaxQueryLength)
             text = text[..MaxQueryLength];
 
