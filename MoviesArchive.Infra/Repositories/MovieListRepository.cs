@@ -23,6 +23,7 @@ public class MovieListRepository : IMovieListRepository
 
     public async Task UpdateAsync(MovieList list)
     {
+        list.UpdatedAt = DateTimeOffset.UtcNow;
         if (_dbContext.Entry(list).State == EntityState.Detached)
             _dbContext.Update(list);
 
@@ -95,12 +96,14 @@ public class MovieListRepository : IMovieListRepository
 
     public async Task AddItemAsync(ListMovie item)
     {
+        await TouchListAsync(item.ListId);
         await _dbContext.ListMovies.AddAsync(item);
         await _dbContext.SaveChangesAsync();
     }
 
     public async Task RemoveItemAsync(ListMovie item)
     {
+        await TouchListAsync(item.ListId);
         _dbContext.ListMovies.Remove(item);
         await _dbContext.SaveChangesAsync();
     }
@@ -109,6 +112,21 @@ public class MovieListRepository : IMovieListRepository
         _dbContext.Lists
             .Include(list => list.Items.OrderBy(item => item.Position))
             .ThenInclude(item => item.Movie);
+
+    private async Task TouchListAsync(Guid listId)
+    {
+        var updatedAt = DateTimeOffset.UtcNow;
+        var trackedList = _dbContext.Lists.Local.FirstOrDefault(list => list.Id == listId);
+        if (trackedList != null)
+        {
+            trackedList.UpdatedAt = updatedAt;
+            return;
+        }
+
+        await _dbContext.Lists
+            .Where(list => list.Id == listId)
+            .ExecuteUpdateAsync(set => set.SetProperty(list => list.UpdatedAt, updatedAt));
+    }
 
     // As duas permissões são necessárias: lista individual pública e seção autorizada.
     // O dono continua vendo todas; bloqueios escondem também URLs diretas da lista.

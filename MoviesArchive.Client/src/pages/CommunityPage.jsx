@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import FollowButton from '../components/social/FollowButton.jsx'
 import PeopleList from '../components/social/PeopleList.jsx'
+import CommunityFeed from '../components/social/CommunityFeed.jsx'
 import {
   acceptFollowRequest,
   declineFollowRequest,
@@ -11,6 +12,8 @@ import {
   removeFollower,
   searchUsers,
   unblockUser,
+  getCommunityLists,
+  getCommunityReviews,
 } from '../services/social.js'
 
 const SEARCH_DELAY_MS = 300
@@ -88,7 +91,7 @@ function SearchPanel({ token }) {
   )
 }
 
-const TABS = [
+const PROFILE_TABS = [
   { id: 'search', label: 'Encontrar pessoas' },
   { id: 'following', label: 'Seguindo' },
   { id: 'followers', label: 'Seguidores' },
@@ -96,10 +99,19 @@ const TABS = [
   { id: 'blocked', label: 'Bloqueados' },
 ]
 
+const COMMUNITY_TABS = [
+  { id: 'reviews', label: 'Avaliações' },
+  { id: 'lists', label: 'Listas' },
+  { id: 'profiles', label: 'Perfis' },
+]
+
 // Comunidade: encontrar pessoas e cuidar de quem você segue, de quem segue você,
 // dos pedidos para seguir (perfil privado) e de quem você bloqueou
-export default function CommunityPage({ token, user, initialTab = 'search', onBack }) {
-  const [tab, setTab] = useState(initialTab)
+export default function CommunityPage({ token, user, initialTab = 'reviews', onBack, onOpenMovie }) {
+  const initialProfileTab = PROFILE_TABS.some((item) => item.id === initialTab) ? initialTab : 'search'
+  const initialCommunityTab = COMMUNITY_TABS.some((item) => item.id === initialTab) ? initialTab : 'profiles'
+  const [tab, setTab] = useState(initialProfileTab)
+  const [communityTab, setCommunityTab] = useState(initialCommunityTab)
   const [requestCount, setRequestCount] = useState(null)
 
   // Quantidade de pedidos no rótulo da aba, antes mesmo de abri-la
@@ -121,16 +133,18 @@ export default function CommunityPage({ token, user, initialTab = 'search', onBa
   const loadFollowers = useCallback((paging) => getFollowers(user.id, paging, token), [user.id, token])
   const loadRequests = useCallback((paging) => getFollowRequests(paging, token), [token])
   const loadBlocked = useCallback((paging) => getBlockedUsers(paging, token), [token])
+  const loadReviews = useCallback((paging) => getCommunityReviews(paging, token), [token])
+  const loadLists = useCallback((paging) => getCommunityLists(paging, token), [token])
 
-  function handleTabKey(event, index) {
+  function handleTabKey(event, index, tabs, changeTab) {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
     event.preventDefault()
-    const next = (index + (event.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length
-    setTab(TABS[next].id)
-    document.getElementById(`comunidade-aba-${TABS[next].id}`)?.focus()
+    const next = (index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length
+    changeTab(tabs[next].id)
+    document.getElementById(`comunidade-aba-${tabs[next].id}`)?.focus()
   }
 
-  function renderPanel() {
+  function renderProfilePanel() {
     if (tab === 'search') return <SearchPanel token={token} />
 
     if (tab === 'following') {
@@ -228,32 +242,56 @@ export default function CommunityPage({ token, user, initialTab = 'search', onBa
       </nav>
 
       <div className="window-body community-body">
-        <div className="tabs" role="tablist" aria-label="Comunidade">
-          {TABS.map((item, index) => (
+        <div className="tabs community-primary-tabs" role="tablist" aria-label="Seções da comunidade">
+          {COMMUNITY_TABS.map((item, index) => (
             <button
               key={item.id}
               id={`comunidade-aba-${item.id}`}
               type="button"
               role="tab"
-              className={tab === item.id ? 'tab is-active' : 'tab'}
-              aria-selected={tab === item.id}
+              className={communityTab === item.id ? 'tab is-active' : 'tab'}
+              aria-selected={communityTab === item.id}
               aria-controls="comunidade-painel"
-              tabIndex={tab === item.id ? 0 : -1}
-              onClick={() => setTab(item.id)}
-              onKeyDown={(event) => handleTabKey(event, index)}
+              tabIndex={communityTab === item.id ? 0 : -1}
+              onClick={() => setCommunityTab(item.id)}
+              onKeyDown={(event) => handleTabKey(event, index, COMMUNITY_TABS, setCommunityTab)}
             >
               {item.label}
-              {item.id === 'requests' && requestCount > 0 && (
-                <span className="tab-count" aria-label={`, ${requestCount} esperando resposta`}>
-                  {requestCount}
-                </span>
-              )}
             </button>
           ))}
         </div>
 
-        <div id="comunidade-painel" className="tab-panel" role="tabpanel" aria-labelledby={`comunidade-aba-${tab}`}>
-          {renderPanel()}
+        <div id="comunidade-painel" className="tab-panel community-main-panel" role="tabpanel" aria-labelledby={`comunidade-aba-${communityTab}`}>
+          {communityTab === 'reviews' && <CommunityFeed kind="reviews" load={loadReviews} onOpenMovie={onOpenMovie} />}
+          {communityTab === 'lists' && <CommunityFeed kind="lists" load={loadLists} onOpenMovie={onOpenMovie} />}
+          {communityTab === 'profiles' && <>
+            <div className="tabs community-profile-tabs" role="tablist" aria-label="Perfis e conexões">
+              {PROFILE_TABS.map((item, index) => (
+                <button
+                  key={item.id}
+                  id={`comunidade-aba-${item.id}`}
+                  type="button"
+                  role="tab"
+                  className={tab === item.id ? 'tab is-active' : 'tab'}
+                  aria-selected={tab === item.id}
+                  aria-controls="comunidade-perfis-painel"
+                  tabIndex={tab === item.id ? 0 : -1}
+                  onClick={() => setTab(item.id)}
+                  onKeyDown={(event) => handleTabKey(event, index, PROFILE_TABS, setTab)}
+                >
+                  {item.label}
+                  {item.id === 'requests' && requestCount > 0 && (
+                    <span className="tab-count" aria-label={`, ${requestCount} esperando resposta`}>
+                      {requestCount}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div id="comunidade-perfis-painel" className="tab-panel" role="tabpanel" aria-labelledby={`comunidade-aba-${tab}`}>
+              {renderProfilePanel()}
+            </div>
+          </>}
         </div>
       </div>
     </section>

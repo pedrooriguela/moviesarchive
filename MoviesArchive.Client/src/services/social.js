@@ -20,6 +20,16 @@ export function searchUsers(query, { page, pageSize } = {}, token) {
   return authFetch(paged('/api/users/search', { page, pageSize, q: query }), token)
 }
 
+/** GET /api/community/reviews — feed de avaliações recentes com quem você segue no início. */
+export function getCommunityReviews({ page = 1, pageSize = 20 } = {}, token) {
+  return authFetch(paged('/api/community/reviews', { page, pageSize }), token)
+}
+
+/** GET /api/community/lists — listas públicas recentes com quem você segue no início. */
+export function getCommunityLists({ page = 1, pageSize = 20 } = {}, token) {
+  return authFetch(paged('/api/community/lists', { page, pageSize }), token)
+}
+
 /** GET /api/users/{id}/profile — nome, foto, contadores e a relação com quem vê */
 export function getUserProfile(userId, token) {
   return authFetch(`/api/users/${userId}/profile`, token)

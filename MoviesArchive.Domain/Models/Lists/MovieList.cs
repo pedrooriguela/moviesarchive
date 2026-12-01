@@ -18,6 +18,7 @@ public class MovieList : Entity
         Description = description;
         IsPublic = isPublic;
         CreatedAt = DateTimeOffset.UtcNow;
+        UpdatedAt = CreatedAt;
     }
 
     public Guid UserId { get; set; }
@@ -25,6 +26,7 @@ public class MovieList : Entity
     public string? Description { get; set; }
     public bool IsPublic { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 
     // A watchlist é uma lista como as outras, criada sozinha para cada usuário (no máximo uma).
     // Só não pode ser renomeada nem excluída.

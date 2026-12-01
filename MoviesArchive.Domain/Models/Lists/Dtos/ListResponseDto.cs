@@ -11,5 +11,6 @@ public class ListResponseDto
     // A watchlist aparece junto das listas, mas não pode ser renomeada nem excluída
     public bool IsWatchlist { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
     public List<ListItemResponseDto> Items { get; set; } = new();
 }

@@ -1,0 +1,31 @@
+.community-feed { display: grid; gap: 14px; }
+.community-feed-items { display: grid; gap: 12px; }
+.community-feed-card { min-width: 0; padding: 14px; border: 1px solid var(--border); background: var(--panel-light); box-shadow: var(--shallow); }
+.community-feed-author { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.community-feed-author > div { display: grid; min-width: 0; }
+.community-feed-author-link { color: var(--text-h); font-weight: 700; overflow-wrap: anywhere; }
+.community-feed-author small { color: var(--text-muted); }
+.community-feed-author time { margin-left: auto; color: var(--text-muted); font-size: .9em; text-align: right; }
+.community-feed-following { padding: 3px 7px; border: 1px solid var(--accent-border); border-radius: 999px; color: var(--text-h); font-size: .8em; white-space: nowrap; }
+.community-review-content { display: flex; gap: 14px; margin-top: 12px; }
+.community-review-content > img { width: 78px; height: 116px; flex: 0 0 auto; object-fit: cover; border: 1px solid var(--border); }
+.community-review-content > div { min-width: 0; }
+.community-review-content h2, .community-list-card h2 { margin: 0 0 6px; color: var(--text-h); font-size: 1.15rem; }
+.community-feed-movie-link { padding: 0; border: 0; background: transparent; color: var(--link); font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
+.community-feed-movie-link:hover { color: var(--text-h); }
+.community-review-rating { display: inline-block; margin-bottom: 5px; color: var(--amber-deep); }
+.community-review-content p, .community-list-description { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.community-review-content small, .community-list-count { color: var(--text-muted); }
+.community-list-card h2 { margin-top: 14px; }
+.community-list-count { margin: 0 0 10px; font-size: .9em; }
+.community-list-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.community-list-preview button { display: grid; justify-items: start; gap: 5px; width: 100%; height: 100%; padding: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); text-align: left; cursor: pointer; }
+.community-list-preview button:hover { border-color: var(--accent-border); }
+.community-list-preview img, .community-list-preview button > span:first-child { display: grid; place-items: center; width: 70px; height: 96px; object-fit: cover; background: var(--title-bar); color: var(--text-h); }
+.community-list-preview button > span:last-child { overflow-wrap: anywhere; }
+.community-feed-pagination { display: flex; justify-content: center; align-items: center; gap: 12px; }
+@media (max-width: 560px) {
+  .community-feed-author { flex-wrap: wrap; }
+  .community-feed-author time { width: 100%; margin-left: 54px; text-align: left; }
+  .community-review-content > img { width: 62px; height: 94px; }
+}

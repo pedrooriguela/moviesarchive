@@ -1,6 +1,7 @@
 using MoviesArchive.Domain.Models.Social;
 using MoviesArchive.Domain.Models.Users;
 using MoviesArchive.Domain.Models.Social.Dtos;
+using MoviesArchive.Domain.Models.Lists;
 
 namespace MoviesArchive.Domain.Interfaces;
 
@@ -50,9 +51,14 @@ public interface ISocialRepository
     Task<int> CountPublicListsAsync(Guid userId, bool includeLists = true, bool includeWatchlist = true);
     Task<int?> CountWatchlistItemsAsync(Guid userId, bool isOwner);
     Task<(List<ProfileReviewRow> Items, int TotalCount)> GetReviewsAsync(Guid userId, int page, int pageSize);
+    Task<(List<CommunityReviewRow> Items, int TotalCount)> GetCommunityReviewsAsync(Guid viewerId, int page, int pageSize);
+    Task<(List<CommunityListRow> Items, int TotalCount)> GetCommunityListsAsync(Guid viewerId, int page, int pageSize);
     Task<(List<ProfileActivityDto> Items, int TotalCount)> GetActivityAsync(
         Guid userId, bool isOwner, bool includeReviews, bool includeLists, bool includeWatchlist, int page, int pageSize);
 }
 
 public record ProfileReviewRow(
     Guid Id, Guid MovieId, string MovieTitle, string? PosterUrl, decimal Rating, string? Comment, DateTimeOffset CreatedAt);
+
+public record CommunityReviewRow(ProfileReviewRow Review, User Author);
+public record CommunityListRow(MovieList List, User Author, int ItemCount);

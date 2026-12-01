@@ -175,6 +175,7 @@ public class MovieListService : IMovieListService
         IsPublic = list.IsPublic,
         IsWatchlist = list.IsWatchlist,
         CreatedAt = list.CreatedAt,
+        UpdatedAt = list.UpdatedAt,
         Items = list.Items
             .OrderBy(item => item.Position)
             .Select(item => new ListItemResponseDto

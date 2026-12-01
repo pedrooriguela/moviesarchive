@@ -298,6 +298,98 @@ public class SocialRepository : ISocialRepository
         return (items, totalCount);
     }
 
+    public async Task<(List<CommunityReviewRow> Items, int TotalCount)> GetCommunityReviewsAsync(Guid viewerId, int page, int pageSize)
+    {
+        var query = from review in _dbContext.Reviews.AsNoTracking()
+                    join movie in _dbContext.Movies.AsNoTracking() on review.MovieId equals movie.Id
+                    join author in ActiveUsers on review.UserId equals author.Id
+                    let followed = _dbContext.UserFollows.Any(follow =>
+                        follow.FollowerId == viewerId && follow.FollowingId == author.Id && follow.IsAccepted)
+                    where author.Id != viewerId
+                        && (author.ReviewsVisibility == ProfileVisibility.Public ||
+                            (author.ReviewsVisibility == ProfileVisibility.Private && followed))
+                        && !_dbContext.UserBlocks.Any(block =>
+                            (block.BlockerId == viewerId && block.BlockedId == author.Id) ||
+                            (block.BlockerId == author.Id && block.BlockedId == viewerId))
+                    select new CommunityReviewProjection
+                    {
+                        ReviewId = review.Id,
+                        MovieId = movie.Id,
+                        MovieTitle = movie.Title,
+                        PosterUrl = movie.PosterUrl,
+                        Rating = review.Rating,
+                        Comment = review.Comment,
+                        CreatedAt = review.CreatedAt,
+                        Author = author,
+                        IsFollowed = followed,
+                    };
+
+        var totalCount = await query.CountAsync();
+        var rows = await query
+            .OrderByDescending(row => row.IsFollowed)
+            .ThenByDescending(row => row.CreatedAt)
+            .ThenBy(row => row.ReviewId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+        return (rows.Select(row => new CommunityReviewRow(
+            new ProfileReviewRow(row.ReviewId, row.MovieId, row.MovieTitle, row.PosterUrl,
+                row.Rating, row.Comment, row.CreatedAt), row.Author)).ToList(), totalCount);
+    }
+
+    public async Task<(List<CommunityListRow> Items, int TotalCount)> GetCommunityListsAsync(Guid viewerId, int page, int pageSize)
+    {
+        var visibleLists = from list in _dbContext.Lists.AsNoTracking()
+                           join author in ActiveUsers on list.UserId equals author.Id
+                           let followed = _dbContext.UserFollows.Any(follow =>
+                               follow.FollowerId == viewerId && follow.FollowingId == author.Id && follow.IsAccepted)
+                           where author.Id != viewerId && !list.IsWatchlist && list.IsPublic
+                               && (author.ListsVisibility == ProfileVisibility.Public ||
+                                   (author.ListsVisibility == ProfileVisibility.Private && followed))
+                               && !_dbContext.UserBlocks.Any(block =>
+                                   (block.BlockerId == viewerId && block.BlockedId == author.Id) ||
+                                   (block.BlockerId == author.Id && block.BlockedId == viewerId))
+                           select new { ListId = list.Id, AuthorId = author.Id, followed, list.UpdatedAt };
+
+        var totalCount = await visibleLists.CountAsync();
+        var pageRows = await visibleLists
+            .OrderByDescending(row => row.followed)
+            .ThenByDescending(row => row.UpdatedAt)
+            .ThenBy(row => row.ListId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+        if (pageRows.Count == 0)
+            return ([], totalCount);
+
+        var listIds = pageRows.Select(row => row.ListId).ToList();
+        var authorIds = pageRows.Select(row => row.AuthorId).Distinct().ToList();
+        var lists = await _dbContext.Lists.AsNoTracking()
+            .Where(list => listIds.Contains(list.Id) && list.IsPublic && !list.IsWatchlist &&
+                _dbContext.Users.Any(author => author.Id == list.UserId && author.Name != ReservedUserNames.Removed &&
+                    (author.ListsVisibility == ProfileVisibility.Public ||
+                        (author.ListsVisibility == ProfileVisibility.Private && _dbContext.UserFollows.Any(follow =>
+                            follow.FollowerId == viewerId && follow.FollowingId == author.Id && follow.IsAccepted)))) &&
+                !_dbContext.UserBlocks.Any(block =>
+                    (block.BlockerId == viewerId && block.BlockedId == list.UserId) ||
+                    (block.BlockerId == list.UserId && block.BlockedId == viewerId)))
+            .Include(list => list.Items.OrderBy(item => item.Position).Take(4))
+            .ThenInclude(item => item.Movie)
+            .ToListAsync();
+        var authors = await ActiveUsers
+            .Where(user => authorIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id);
+        var counts = await _dbContext.ListMovies.AsNoTracking()
+            .Where(item => listIds.Contains(item.ListId))
+            .GroupBy(item => item.ListId)
+            .Select(group => new { ListId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.ListId, row => row.Count);
+        var byListId = lists.ToDictionary(list => list.Id);
+        var result = pageRows.Where(row => byListId.ContainsKey(row.ListId)).Select(row => new CommunityListRow(
+            byListId[row.ListId], authors[row.AuthorId], counts.GetValueOrDefault(row.ListId))).ToList();
+        return (result, totalCount);
+    }
+
     public async Task<(List<ProfileActivityDto> Items, int TotalCount)> GetActivityAsync(
         Guid userId, bool isOwner, bool includeReviews, bool includeLists, bool includeWatchlist, int page, int pageSize)
     {
@@ -360,6 +452,19 @@ public class SocialRepository : ISocialRepository
         public decimal Rating { get; init; }
         public string? Comment { get; init; }
         public DateTimeOffset CreatedAt { get; init; }
+    }
+
+    private sealed class CommunityReviewProjection
+    {
+        public Guid ReviewId { get; init; }
+        public Guid MovieId { get; init; }
+        public required string MovieTitle { get; init; }
+        public string? PosterUrl { get; init; }
+        public decimal Rating { get; init; }
+        public string? Comment { get; init; }
+        public DateTimeOffset CreatedAt { get; init; }
+        public required User Author { get; init; }
+        public bool IsFollowed { get; init; }
     }
 
     private sealed class ActivityRow

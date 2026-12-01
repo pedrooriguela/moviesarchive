@@ -118,6 +118,8 @@ Não existe uma segunda implementação de seguidores para o perfil personalizad
 | Rota | Resultado |
 |---|---|
 | `GET api/users/search?q=` | Perfis paginados; `q` filtra por nome de usuário e pode ficar vazio |
+| `GET api/community/reviews` | Feed paginado de avaliações, com quem o visitante segue primeiro |
+| `GET api/community/lists` | Feed paginado de listas públicas, com quem o visitante segue primeiro |
 | `GET api/users/{id}/profile` | Cabeçalho, contadores permitidos, relação com o visitante e `sectionAccess` |
 | `GET api/users/{id}/reviews` | Avaliações permitidas, paginadas |
 | `GET api/users/{id}/lists` | Listas autorizadas; inclui watchlist quando permitida |
@@ -139,6 +141,13 @@ individuais e recalcula somente a classificação geral. A resposta devolve o es
 `sectionAccess` contém as chaves `reviews`, `lists`, `watchlist`, `connections` e `activity`, com valores
 `visible`, `private` ou `empty`. A interface usa esses estados para conteúdo, aviso privado ou estado vazio.
 Contadores omitidos vêm como `null` e nunca devem ser transformados em um contador visível de zero.
+
+Os feeds só retornam conteúdo permitido pela seção do autor e por eventuais bloqueios. Seções Públicas
+aparecem para usuários autenticados; seções Privadas, apenas para seguidores aprovados. As avaliações
+ficam em ordem de mais recente dentro de cada grupo de seguidos e demais perfis. As listas comuns
+(watchlist excluída) usam a data da última alteração. A migração
+`database/2026-12-01_feed_comunidade_listas.sql` adiciona `Lists.UpdatedAt`; listas existentes usam
+`CreatedAt` como data inicial, e edições, inclusão/remoção/reordenação de filmes atualizam o campo.
 
 Conteúdo Privado sem aprovação responde 403 com `{ code: "private-section", message: "Conteúdo Privado" }`.
 Conteúdo Particular responde como vazio para terceiros. Listas individuais sem autorização continuam

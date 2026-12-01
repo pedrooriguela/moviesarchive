@@ -9,6 +9,8 @@ public interface ISocialService
     Task<UserProfileDto> GetProfileAsync(Guid viewerId, Guid userId);
     Task<PagedResponseDto<ProfileReviewDto>> GetReviewsAsync(Guid viewerId, Guid userId, int page, int pageSize);
     Task<PagedResponseDto<ProfileActivityDto>> GetActivityAsync(Guid viewerId, Guid userId, int page, int pageSize);
+    Task<PagedResponseDto<CommunityReviewDto>> GetCommunityReviewsAsync(Guid viewerId, int page, int pageSize);
+    Task<PagedResponseDto<CommunityListDto>> GetCommunityListsAsync(Guid viewerId, int page, int pageSize);
     Task<PagedResponseDto<UserSummaryDto>> GetFollowersAsync(Guid viewerId, Guid userId, int page, int pageSize);
     Task<PagedResponseDto<UserSummaryDto>> GetFollowingAsync(Guid viewerId, Guid userId, int page, int pageSize);
 

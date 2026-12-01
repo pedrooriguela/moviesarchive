@@ -4638,6 +4638,10 @@ form {
   max-width: 420px;
 }
 
+.community-primary-tabs { margin-bottom: 12px; }
+.community-profile-tabs { margin: 0 0 12px; }
+.community-main-panel { padding-top: 12px; }
+
 /* Lista de pessoas: mesma linha dos painéis do administrador */
 .people-list {
   display: flex;

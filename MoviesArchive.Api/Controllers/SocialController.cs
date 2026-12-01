@@ -27,6 +27,14 @@ public class SocialController : Controller
     public Task<IActionResult> SearchAsync([FromQuery] string? q, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
         RunAsync(viewerId => _socialService.SearchAsync(viewerId, q, page, pageSize));
 
+    [HttpGet("api/community/reviews")]
+    public Task<IActionResult> GetCommunityReviewsAsync([FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        RunAsync(viewerId => _socialService.GetCommunityReviewsAsync(viewerId, page, pageSize));
+
+    [HttpGet("api/community/lists")]
+    public Task<IActionResult> GetCommunityListsAsync([FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        RunAsync(viewerId => _socialService.GetCommunityListsAsync(viewerId, page, pageSize));
+
     [HttpGet("api/users/{userId:guid}/profile")]
     public Task<IActionResult> GetProfileAsync([FromRoute] Guid userId) =>
         RunAsync(viewerId => _socialService.GetProfileAsync(viewerId, userId));

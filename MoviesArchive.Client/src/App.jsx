@@ -40,7 +40,7 @@ const initialRoute = getInitialRoute()
 const DIALOG_TITLES = { login: 'Entrar', signup: 'Criar nova conta' }
 
 // Texto do "Voltar" da ficha, conforme a tela de onde o filme foi aberto
-const MOVIE_BACK_LABELS = { lists: 'Voltar às listas', history: 'Voltar ao histórico', user: 'Voltar ao perfil', profile: 'Voltar ao meu perfil' }
+const MOVIE_BACK_LABELS = { lists: 'Voltar às listas', history: 'Voltar ao histórico', community: 'Voltar à comunidade', user: 'Voltar ao perfil', profile: 'Voltar ao meu perfil' }
 
 // Texto do "Voltar" do perfil de outra pessoa, conforme a tela de onde ele foi aberto
 const USER_BACK_LABELS = {
@@ -85,7 +85,7 @@ function App() {
   const [selectedUserId, setSelectedUserId] = useState(null) // perfil aberto (de outra pessoa ou o próprio)
   // Telas por onde se chegou ao perfil aberto: o "Voltar" desfaz um passo de cada vez
   const [userTrail, setUserTrail] = useState([])
-  const [communityTab, setCommunityTab] = useState('search')
+  const [communityTab, setCommunityTab] = useState('reviews')
 
   // O JWT vencido não encerra a sessão: o authFetch o renova. Quem encerra é o refresh token recusado.
   const user = restoring ? null : getUserFromToken(token, { allowExpired: true })
@@ -242,6 +242,7 @@ function App() {
   function leaveMovie() {
     if (movieOrigin === 'lists') setAuthenticatedView('lists')
     else if (movieOrigin === 'history') setAuthenticatedView('history')
+    else if (movieOrigin === 'community') setAuthenticatedView('community')
     else if (movieOrigin === 'user' && (movieReturn?.userId || selectedUserId)) {
       if (movieReturn) {
         setSelectedUserId(movieReturn.userId)
@@ -280,7 +281,7 @@ function App() {
     window.scrollTo(0, 0)
   }
 
-  function openCommunity(tab = 'search') {
+  function openCommunity(tab = 'reviews') {
     setCommunityTab(tab)
     setAuthenticatedView('community')
     window.scrollTo(0, 0)
@@ -498,6 +499,7 @@ function App() {
                     user={activeUser}
                     initialTab={communityTab}
                     onBack={openProfile}
+                    onOpenMovie={(movieId) => openMovie(movieId, 'community')}
                 />
             ) : authenticatedView === 'user' && selectedUserId ? (
                 <ProfileWorkspace

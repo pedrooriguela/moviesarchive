@@ -111,6 +111,10 @@ public class MoviesArchiveDbContext : DbContext
             .HasForeignKey(list => list.UserId);
 
         modelBuilder.Entity<MovieList>()
+            .Property(list => list.UpdatedAt)
+            .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+        modelBuilder.Entity<MovieList>()
             .HasMany(list => list.Items)
             .WithOne()
             .HasForeignKey(item => item.ListId);

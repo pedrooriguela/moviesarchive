@@ -134,6 +134,64 @@ public class SocialService : ISocialService
         return Paged(items, total, page, pageSize);
     }
 
+    public async Task<PagedResponseDto<CommunityReviewDto>> GetCommunityReviewsAsync(Guid viewerId, int page, int pageSize)
+    {
+        (page, pageSize) = Paging(page, pageSize);
+        var (rows, total) = await _social.GetCommunityReviewsAsync(viewerId, page, pageSize);
+        var engagement = await _interactions.GetReviewEngagementAsync(rows.Select(row => row.Review.Id).ToList(), viewerId);
+        var authors = await SummariesAsync(viewerId, rows.Select(row => row.Author).ToList());
+        var authorById = authors.ToDictionary(author => author.Id);
+        var items = rows.Select(row =>
+        {
+            var stats = engagement.GetValueOrDefault(row.Review.Id);
+            return new CommunityReviewDto
+            {
+                Review = new ProfileReviewDto
+                {
+                    Id = row.Review.Id,
+                    MovieId = row.Review.MovieId,
+                    MovieTitle = row.Review.MovieTitle,
+                    PosterUrl = row.Review.PosterUrl,
+                    Rating = row.Review.Rating,
+                    Comment = row.Review.Comment,
+                    CreatedAt = row.Review.CreatedAt,
+                    LikeCount = stats?.LikeCount ?? 0,
+                    ReplyCount = stats?.ReplyCount ?? 0,
+                },
+                Author = authorById[row.Author.Id],
+            };
+        }).ToList();
+        return Paged(items, total, page, pageSize);
+    }
+
+    public async Task<PagedResponseDto<CommunityListDto>> GetCommunityListsAsync(Guid viewerId, int page, int pageSize)
+    {
+        (page, pageSize) = Paging(page, pageSize);
+        var (rows, total) = await _social.GetCommunityListsAsync(viewerId, page, pageSize);
+        var authors = await SummariesAsync(viewerId, rows.Select(row => row.Author).ToList());
+        var authorById = authors.ToDictionary(author => author.Id);
+        var items = rows.Select(row => new CommunityListDto
+        {
+            Id = row.List.Id,
+            Title = row.List.Title,
+            Description = row.List.Description,
+            CreatedAt = row.List.CreatedAt,
+            UpdatedAt = row.List.UpdatedAt,
+            ItemCount = row.ItemCount,
+            PreviewItems = row.List.Items.OrderBy(item => item.Position).Take(4).Select(item => new MoviesArchive.Domain.Models.Lists.Dtos.ListItemResponseDto
+            {
+                MovieId = item.MovieId,
+                MovieTitle = item.Movie?.Title ?? string.Empty,
+                Position = item.Position,
+                AddedAt = item.AddedAt,
+                PosterUrl = item.Movie?.PosterUrl,
+                ReleaseDate = item.Movie?.ReleaseDate,
+            }).ToList(),
+            Author = authorById[row.Author.Id],
+        }).ToList();
+        return Paged(items, total, page, pageSize);
+    }
+
     public Task<PagedResponseDto<UserSummaryDto>> GetFollowersAsync(Guid viewerId, Guid userId, int page, int pageSize) =>
         PeopleOfProfileAsync(viewerId, userId, page, pageSize, _social.GetFollowersAsync);
 
